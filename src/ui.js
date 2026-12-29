@@ -31,7 +31,7 @@
     },
     note() { return `<h2>先记住三件事：白天开、早点睡、每天先问路</h2>${NOTE.map(([h, l]) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><ul class="note">${l.map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join('')}</ul></div>`).join('')}<div class="sec"><h2 style="font-size:19px">资料来源</h2><p class="mut">查于 2026 年 12 月 29 日，路况每天在变。沙盘上的山画高了，地标位置是示意，不能当导航用。</p><ul class="src">${SRC.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ul></div>` },
     todo() { return `<h2>出发前要办的事</h2><p class="mut">打勾只存在你这台设备上。</p>${TODO.map(([h, l], i) => `<div class="sec todo"><h2 style="font-size:19px">${h}</h2>${l.map((t, j) => `<label><input type="checkbox" id="k${i}-${j}" ${done[i + '-' + j] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`).join('')}` },
-    mark() { const g = (h, p, f) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><p class="mut">${p}</p><div class="marks">${LM.filter(f).map(l => { const D = DAYS.find(d => d.d === l[7]); return `<button data-m="${l[0]}" ${D ? `class="r" style="--dc:${D.c}"` : ''}>${l[1]}</button>` }).join('')}</div></div>`; return `<h2>沙盘上的 ${LM.length} 个地标</h2><p class="mut">点一个，沙盘会飞过去。</p>${g('会到或会路过', '颜色对应哪一天。', l => l[7])}${g('就在路线边上', '时间有多再去。', l => !l[7])}<div class="sec"><h2 style="font-size:19px">路线上的道路</h2><p class="mut">路况是 ${ROAD_DATE}官方公告，每天在变。</p>${DAYS.map((D, i) => `<h3 style="margin-top:14px;color:${D.c}">${D.d} 日</h3><ul class="tl">${ROADS.filter(r => r.day === i).map(rdBtn).join('')}</ul>`).join('')}</div>` },
+    mark() { const g = (h, p, f) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><p class="mut">${p}</p><div class="marks">${LM.filter(f).map(l => { const D = DAYS.find(d => d.d === l[7]); return `<button data-m="${l[0]}" ${D ? `class="r" style="--dc:${D.c}"` : ''}>${l[1]}</button>` }).join('')}</div></div>`; return `<h2>沙盘上的 ${LM.length} 个地标</h2><p class="mut">点一个，沙盘会飞过去。</p>${g('会到或会路过', '颜色对应哪一天。', l => l[7])}${REG.map(([h, ids]) => { const s = ids.split(' '); return g(h, '这次不去。', l => !l[7] && s.includes(l[0])) }).join('')}<div class="sec"><h2 style="font-size:19px">路线上的道路</h2><p class="mut">路况是 ${ROAD_DATE}官方公告，每天在变。</p>${DAYS.map((D, i) => `<h3 style="margin-top:14px;color:${D.c}">${D.d} 日</h3><ul class="tl">${ROADS.filter(r => r.day === i).map(rdBtn).join('')}</ul>`).join('')}</div>` },
   };
   const paint = top => { panel.innerHTML = PAN[tab](); if (top) panel.scrollTop = 0; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab)); document.querySelectorAll('#days button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === day)) };
 
@@ -42,7 +42,7 @@
   const E = (c, h, st = '') => { const e = document.createElement('button'); e.className = c; e.innerHTML = h; e.style.cssText = st; e.tabIndex = -1; lab.append(e); return e };
   const poster = () => document.body.classList.contains('poster');
   const item = (key, e, o) => ({ key, e, s: null, n: null, on: false, t: -1e9, ...o });
-  const lmsk = LM.map((l, i) => { const D = DAYS.find(d => d.d === l[7]); return item('m' + l[0], E('lm' + (D ? ' on' : ''), l[1], D ? `--dc:${D.c}` : ''), { i, id: l[0], pr: l[5] - (l[7] ? .5 : 0), click: () => spot(l[0]) }) }).sort((a, b) => a.pr - b.pr);
+  const lmsk = LM.map((l, i) => { const D = DAYS.find(d => d.d === l[7]); return item('m' + l[0], E('lm' + (D ? ' on' : l[5] > 1 ? ' lo' : ''), l[1], D ? `--dc:${D.c}` : ''), { i, id: l[0], pr: l[5] - (l[7] ? .5 : 0), click: () => spot(l[0]) }) }).sort((a, b) => a.pr - b.pr);
   let st = [], rds = [], sel = null, quiet = 0, busy = 0, fresh = 1;
   const size = it => it.w ? it : Object.assign(it, { w: it.e.offsetWidth, h: it.e.offsetHeight });
   const drop = l => l.forEach(s => { s.e.remove(); s.o && s.o.remove(); s.ln && s.ln.remove() });
@@ -115,11 +115,13 @@
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
   const mark = id => { sel = id; for (const l of lmsk) l.e.classList.toggle('sel', l.id === id); for (const d of rds) d.e.classList.toggle('sel', d.key === id) };
   const shut = () => { $('#tip').hidden = true; document.body.classList.remove('open'); mark(null); S && S.light(null) };
+  // 这次不去的地方，算一下离路线的直线距离
+  const off = l => { if (!S) return ''; const [x, z] = S.P(l[2], l[3]); let b = 1e9; for (const k in GEO.R) for (const p of GEO.R[k]) b = Math.min(b, Math.hypot(p[0] - x, p[1] - z)); const km = b * GEO.KM; return km < 3 ? '就在路边' : `最近处直线约 ${km < 20 ? Math.round(km) : Math.round(km / 5) * 5} 公里，开车更远` };
   const spot = (id, i) => {
     const l = byId[id], f = INFO[id] || {}, v = []; DAYS.forEach((D, d) => stops(d).forEach((s, j) => { if (s[0] === id) v.push([d, D, s, j]) }));
     let me = v.find(a => a[0] === day && (i == null || a[3] === +i)) || v[0]; const D = me ? me[1] : l && DAYS.find(d => d.d === l[7]);
     S && S.light(null); mark(id);
-    card(D ? D.c : '#75625a', `<h3>${l ? l[1] : PT[id][2]}</h3><em>${me ? v.map(a => `${a[1].d} 日 ${a[2][1]}`).join('，') : D ? `${D.d} 日路过，不专门停` : '这次不去'}</em><p>${l ? l[6] : f.p || ''}</p><dl>${row('安排', me && me[2][2])}${row('海拔', f.alt)}${row('开放', f.open)}${row('门票', f.fee)}${row('提醒', f.tip)}</dl>${me && me[0] !== day ? `<button class="go" data-d="${me[0]}">看 ${me[1].d} 日行程</button>` : ''}`);
+    card(D ? D.c : '#75625a', `<h3>${l ? l[1] : PT[id][2]}</h3><em>${me ? v.map(a => `${a[1].d} 日 ${a[2][1]}`).join('，') : D ? `${D.d} 日路过，不专门停` : '这次不去'}</em><p>${l ? l[6] : f.p || ''}</p><dl>${row('安排', me && me[2][2])}${row('海拔', f.alt)}${row('离路线', !D && l ? off(l) : '')}${row('开放', f.open)}${row('门票', f.fee)}${row('提醒', f.tip)}</dl>${me && me[0] !== day ? `<button class="go" data-d="${me[0]}">看 ${me[1].d} 日行程</button>` : ''}`);
   };
   const road = id => {
     const r = ROADS.find(r => r.id === id), D = DAYS[r.day], n = ROADS.indexOf(r); if (S) S.light(id); mark(id);

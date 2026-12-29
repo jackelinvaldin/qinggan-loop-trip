@@ -10,11 +10,11 @@ function makeScene(wrap, canvas, GEO) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
   let D0 = 120, vw = 1, vh = 1, tw = null;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, 1, 700);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, 4, 600);
   const ctl = new MapControls(cam, wrap);
   Object.assign(ctl, { enableDamping: true, dampingFactor: .12, minDistance: 16, maxDistance: 260, minPolarAngle: .05, maxPolarAngle: 1.15, zoomToCursor: true, screenSpacePanning: false, rotateSpeed: .6 });
   const sun = new T.DirectionalLight('#fff3dc', 2.7); sun.position.set(-46, 62, -34); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0007; sun.shadow.normalBias = .06; sun.shadow.radius = 4;
-  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 54, bottom: -54, near: 5, far: 210 }); scene.add(sun, new T.HemisphereLight('#ffffff', '#d9b98c', 1.75));
+  Object.assign(sun.shadow.camera, { left: -66, right: 66, top: 64, bottom: -64, near: 5, far: 230 }); scene.add(sun, new T.HemisphereLight('#ffffff', '#d9b98c', 1.75));
 
   // 滚轮和按钮缩放：只记目标距离，每帧朝它靠一点，绕着光标下的地面缩放
   let zg = null; const rayZ = new T.Raycaster(), flat = new T.Plane(new V3(0, 1, 0), 0);
@@ -37,7 +37,7 @@ function makeScene(wrap, canvas, GEO) {
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new T.Float32BufferAttribute(sc, 3)); sg.computeVertexNormals(); { const m = new T.Mesh(sg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: 2 })); m.castShadow = true; scene.add(m) }
     // 木框和桌面
     const wood = new T.MeshStandardMaterial({ color: '#b9753f', roughness: .7 }), bar = (w, d, x, z) => { const b = new T.Mesh(new RB(w, 2.3, d, 3, .35), wood); b.position.set(x, -.35, z); b.castShadow = b.receiveShadow = true; scene.add(b) };
-    bar(W + 5, 2.1, 0, H / 2 + 1.35); bar(W + 5, 2.1, 0, -H / 2 - 1.35); bar(2.1, H + 1, W / 2 + 1.35, 0); bar(2.1, H + 1, -W / 2 - 1.35, 0);
+    bar(W + 5.4, 2.6, 0, H / 2 + 1.35); bar(W + 5.4, 2.6, 0, -H / 2 - 1.35); bar(2.6, H + 1, W / 2 + 1.35, 0); bar(2.6, H + 1, -W / 2 - 1.35, 0);
     for (const x of [-1, 1]) for (const z of [-1, 1]) { const b = new T.Mesh(new T.CylinderGeometry(.42, .42, .2, 20), new T.MeshStandardMaterial({ color: '#f2c14e', roughness: .4 })); b.position.set(x * (W / 2 + 1.35), .85, z * (H / 2 + 1.35)); scene.add(b) }
     const tb = new T.Mesh(new T.PlaneGeometry(500, 500).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: .2, color: '#6b3f1e' })); tb.position.y = -1.5; tb.receiveShadow = true; scene.add(tb);
   }
@@ -52,27 +52,28 @@ function makeScene(wrap, canvas, GEO) {
     const pop = mergeGeometries([paint(new T.CylinderGeometry(.04, .06, .3, 5).translate(0, .15, 0), '#8a5a3a'), paint(new T.IcosahedronGeometry(.24, 1).scale(1, 1.5, 1).translate(0, .55, 0), '#8fb845')]);
     const inst = (g, l) => { const M = new T.InstancedMesh(g, mat, l.length), o = new T.Object3D(); l.forEach(([x, z, s], i) => { o.position.set(x, Y(x, z) - .02, z); o.scale.setScalar(s); o.rotation.y = i; o.updateMatrix(); M.setMatrixAt(i, o.matrix) }); M.castShadow = true; M.frustumCulled = false; scene.add(M) };
     const free = (x, z, r) => !roads.some(p => Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r), a = [], b = [];
-    for (let i = 0; i < 9000 && a.length < 620; i++) { const lo = 99 + rnd() * 3.5, la = 37.2 + rnd() * 1.4, [x, z] = P(lo, la), y = Y(x, z); if (y > .9 && y < 2.75 && Math.abs((la - 38.15) + (lo - 100.4) * .42) < .3 && free(x, z, 1)) a.push([x, z, 1 + rnd() * .8]) }
-    for (const [lo, la, n, r] of [[101.8, 36.68, 26, 2.6], [101.66, 37.0, 14, 1.8], [101.25, 36.72, 9, 1.4]]) for (let i = 0; i < n; i++) { const [x, z] = P(lo, la), t = rnd() * 6.283, q = Math.sqrt(rnd()) * r; b.push([x + Math.cos(t) * q * 1.4, z + Math.sin(t) * q, 1 + rnd() * .7]) }
+    for (let i = 0; i < 9000 && a.length < 760; i++) { const lo = 99 + rnd() * 3.5, la = 37.2 + rnd() * 1.4, [x, z] = P(lo, la), y = Y(x, z); if (y > .9 && y < 2.75 && Math.abs((la - 38.15) + (lo - 100.4) * .42) < .3 && free(x, z, 1)) a.push([x, z, 1 + rnd() * .8]) }
+    for (const [lo, la, n, r] of [[100.45, 38.92, 30, 3.2], [100.8, 38.75, 12, 2], [101.08, 38.8, 12, 1.7], [102.62, 37.95, 20, 2.2], [101.96, 36.83, 9, 1.4], [101.8, 36.68, 26, 2.6], [101.66, 37.0, 14, 1.8], [101.25, 36.72, 9, 1.4]]) for (let i = 0; i < n; i++) { const [x, z] = P(lo, la), t = rnd() * 6.283, q = Math.sqrt(rnd()) * r; b.push([x + Math.cos(t) * q * 1.4, z + Math.sin(t) * q, 1 + rnd() * .7]) }
     inst(pine, a); inst(pop, b);
   }
 
   // 云
   const clouds = [], cm = new T.MeshStandardMaterial({ color: '#fff', roughness: 1, transparent: true, opacity: .93 });
-  for (const [x, y, z, s] of [[-47, 9, 6, 1.7], [-6, 8, -36, 1.5], [30, 8, -36, 1.8]]) { const C = new T.Group(); for (const [a, b, c, r] of [[0, 0, 0, 1.1], [1.15, -.15, .1, .8], [-1.15, -.2, 0, .75], [.4, .55, 0, .75], [2, -.35, 0, .45]]) { const q = new T.Mesh(new T.SphereGeometry(r, 16, 12), cm); q.position.set(a, b, c); q.scale.y = .78; C.add(q) } C.position.set(x, y, z); C.scale.setScalar(s); C.userData.x = x; scene.add(C); clouds.push(C) }
+  for (const [x, y, z, s] of [[-50, 9, 8, 1.7], [-8, 8, -46, 1.5], [32, 8, -46, 1.8]]) { const C = new T.Group(); for (const [a, b, c, r] of [[0, 0, 0, 1.1], [1.15, -.15, .1, .8], [-1.15, -.2, 0, .75], [.4, .55, 0, .75], [2, -.35, 0, .45]]) { const q = new T.Mesh(new T.SphereGeometry(r, 16, 12), cm); q.position.set(a, b, c); q.scale.y = .78; C.add(q) } C.position.set(x, y, z); C.scale.setScalar(s); C.userData.x = x; scene.add(C); clouds.push(C) }
 
   // 地标：先互相推开、让出路面，之后位置和大小都固定在地面上，缩放时不再动
   const G = makeModels(), mk = LM.map(([id, n, lo, la, k, p, d, day]) => { const [x, z] = P(lo, la), m = new T.Mesh(G[k], mat); m.castShadow = m.receiveShadow = true; m.userData.id = id; scene.add(m); return { id, n, k, p, d, day, x, z, X: x, Z: z, m } });
+  for (const a of mk) a.sc = a.day ? 2 * (a.p === 1 ? 1.05 : a.p === 2 ? .9 : .78) : a.p === 1 ? 1.7 : a.p === 2 ? 1.4 : 1.15;
   {
     const rd = []; for (const k in GEO.R) { const a = GEO.R[k]; for (let i = 1; i < a.length; i++) { const L = Math.hypot(a[i][0] - a[i - 1][0], a[i][1] - a[i - 1][1]), n = Math.ceil(L / .5); for (let j = 0; j < n; j++) rd.push([lerp(a[i - 1][0], a[i][0], j / n), lerp(a[i - 1][1], a[i][1], j / n)]) } }
     for (let t = 0; t < 420; t++) {
       for (const a of mk) { a.X += (a.x - a.X) * .02; a.Z += (a.z - a.Z) * .02 }
-      for (let i = 0; i < mk.length; i++) for (let j = i + 1; j < mk.length; j++) { const a = mk[i], b = mk[j]; let dx = (b.X - a.X) / 7.4, dz = (b.Z - a.Z) / 7, d = Math.hypot(dx, dz) || .01; if (d < 1) { const f = (1 - d) * .9; dx = dx / d * f; dz = dz / d * f; a.X -= dx; a.Z -= dz; b.X += dx; b.Z += dz } }
-      for (const a of mk) { for (const [x, z] of rd) { const dx = a.X - x, dz = a.Z - z, d = Math.hypot(dx, dz) || .01; if (d < 2.6) { a.X += dx / d * (2.6 - d) * .06; a.Z += dz / d * (2.6 - d) * .06 } } a.X = clamp(a.X, -W / 2 + 4, W / 2 - 4); a.Z = clamp(a.Z, -H / 2 + 3.6, H / 2 - 3.6) }
+      for (let i = 0; i < mk.length; i++) for (let j = i + 1; j < mk.length; j++) { const a = mk[i], b = mk[j]; const R0 = (a.sc + b.sc) * 1.72; let dx = (b.X - a.X) / R0, dz = (b.Z - a.Z) / (R0 * .98), d = Math.hypot(dx, dz) || .01; if (d < 1) { const f = (1 - d) * .9; dx = dx / d * f; dz = dz / d * f; a.X -= dx; a.Z -= dz; b.X += dx; b.Z += dz } }
+      for (const a of mk) { for (const [x, z] of rd) { const dx = a.X - x, dz = a.Z - z, d = Math.hypot(dx, dz) || .01; const q = a.sc * 1.15 + .3; if (d < q) { a.X += dx / d * (q - d) * .06; a.Z += dz / d * (q - d) * .06 } } a.X = clamp(a.X, -W / 2 + 4, W / 2 - 4); a.Z = clamp(a.Z, -H / 2 + 3.6, H / 2 - 3.6) }
     }
   }
 
-  for (const a of mk) { a.sc = 2 * (a.p === 1 ? 1.12 : a.p === 2 ? .92 : .8); a.cx = a.X; a.cz = a.Z; a.cy = Y(a.X, a.Z); a.m.position.set(a.cx, a.cy - .03, a.cz); a.m.scale.setScalar(a.sc) }
+  for (const a of mk) { a.cx = a.X; a.cz = a.Z; a.cy = Y(a.X, a.Z); a.m.position.set(a.cx, a.cy - .03, a.cz); a.m.scale.setScalar(a.sc) }
 
   // 路线
   const res = new T.Vector2(), lines = [];

@@ -3,10 +3,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from scipy.interpolate import PchipInterpolator
-Z=8;n=2**Z;W,H=80.,64.
-LA0,LA1=38.66,36.02
+Z=8;n=2**Z;W,H=84.8,81.6
+LA0,LA1=39.30,35.94
 # 真实比例，每格约 4.6 公里
-LOA,LOB=98.5,102.65; inv=np.linspace(LOA-1,LOB+1,3000); xv=(inv-LOA)/(LOB-LOA)*W
+LOA,LOB=98.5,102.9; inv=np.linspace(LOA-1,LOB+1,3000); xv=(inv-LOA)/(LOB-LOA)*W
 lon_of=lambda x:np.interp(x,xv,inv)
 P=lambda lo,la:(float(np.interp(lo,inv,xv))-W/2, (LA0-la)/(LA0-LA1)*H-H/2)
 fs=[tuple(map(int,f[:-4].split('_'))) for f in os.listdir('tiles') if '_' in f]
@@ -29,7 +29,7 @@ def noise(sh,cell):
 C=lambda s:np.array([int(s[i:i+2],16) for i in(1,3,5)],float)/255
 EL=[(99.09,36.70,2.3,1.25,'#cfeef2','#ffffff')]
 # ---- 高度网格
-step=.16; NX,NY=int(W/step)+1,int(H/step)+1
+step=.16; NX,NY=round(W/step)+1,round(H/step)+1
 LO,LA=grid(NX,NY); h=samp(nd.gaussian_filter(D,.8),LO,LA)
 gx,gz=np.meshgrid(np.linspace(-W/2,W/2,NX),np.linspace(-H/2,H/2,NY))
 def hgt(m): return .0013*np.maximum(m-1900,0)+.0011*np.maximum(m-3700,0)
@@ -38,10 +38,10 @@ for m,hh in LK:
 yb=hgt(h)
 for lo,la,rx,rz,a,b in EL:
     cx,cz=P(lo,la); r=np.hypot((gx-cx)/rx,(gz-cz)/rz); lv=hgt(samp(D,np.array([[lo]]),np.array([[la]])))[0,0]; w=np.clip((1.5-r)/.5,0,1); yb=yb*(1-w)+(lv-.03)*w
-ed=np.minimum(np.minimum(gx+W/2,W/2-gx),np.minimum(gz+H/2,H/2-gz)); w=np.clip(ed/2.2,0,1)**.7; yb=yb*w+1.3*(1-w); yb=yb+.25; print('y range',yb.min(),yb.max(),NX,NY)
+ed=np.minimum(np.minimum(gx+W/2,W/2-gx),np.minimum(gz+H/2,H/2-gz)); w=np.clip(ed/2.2,0,1)**.7; yb=yb*w+.8*(1-w); yb=yb+.25; print('y range',yb.min(),yb.max(),NX,NY)
 Hb=np.clip(yb*2000,0,32767).astype('<i2')
 # ---- 地面贴图
-TX,TY=3072,2458; LO,LA=grid(TX,TY); m=samp(nd.gaussian_filter(D,.6),LO,LA,1)
+TX,TY=3072,2956; LO,LA=grid(TX,TY); m=samp(nd.gaussian_filter(D,.6),LO,LA,1)
 X=np.linspace(-W/2,W/2,TX)[None,:];Y=np.linspace(-H/2,H/2,TY)[:,None]
 n1=noise((TY,TX),150);n2=noise((TY,TX),42);n3=noise((TY,TX),10)
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
@@ -55,7 +55,7 @@ loess=C('#dcbb78')*one; loess=mix(loess,C('#b9bb66')*one,ss(.4,.75,n2)*.8)
 t_east=ss(97.6,99.0,LO+(n1-.5)*.9); t_low=ss(2500,1900,m+(n1-.5)*300)
 c=mix(qd,gold,t_east); c=mix(c,sand,t_low*ss(37.9,38.4,LA)); c=mix(c,loess,ss(2900,2300,m)*ss(101.0,101.6,LO)*ss(37.6,37.1,LA))
 # 河西绿洲
-for lo,la,r in [(101.75,36.65,2.4),(101.66,36.95,1.6),(101.25,36.68,1.2),(100.25,38.18,1.5),(101.6,37.4,1.8)]:
+for lo,la,r in [(100.45,38.95,3.6),(100.1,39.15,2.6),(100.8,38.75,2.2),(101.08,38.8,1.9),(102.62,37.95,3),(102.0,38.25,1.8),(102.18,38.5,1.4),(101.95,36.83,1.5),(101.43,36.05,1.3),(102.45,36.47,1.6),(101.75,36.65,2.4),(101.66,36.95,1.6),(101.25,36.68,1.2),(100.25,38.18,1.5),(101.6,37.4,1.8)]:
     a,b=P(lo,la); q=np.hypot((X-a)/1.35,Y-b)/r+(n2-.5)*.7; c=mix(c,C('#8fbf5a')*one,ss(1.,.45,q)*.8)
 mt=ss(3300,3900,m+(n2-.5)*260); rock=mix(C('#b08d63')*one,C('#7f8f86')*one,t_east*.75); c=mix(c,rock,mt*.8)
 c=mix(c,C('#5f9465')*one,ss(98.8,99.8,LO)*ss(37.3,37.7,LA)*ss(2600,2900,m)*ss(3750,3350,m)*ss(.42,.62,n2)*.7)
@@ -80,7 +80,7 @@ for (mk,_),cs in zip(LK,[('#2f93c8','#8fdbe2'),('#2f86c4','#a7dfe8'),('#2f9fc0',
 ice=ss(.0,.5,QL)*ss(.45,.7,n1*.5+n2*.5); c=mix(c,C('#d9f3f8')*one,ice*.55); cr=np.abs(noise((TY,TX),190)-.5); c=mix(c,np.ones(3)*one,ss(.012,.002,cr)*ss(.1,.3,QL)*.8)
 for lo,la,rx,rz,a,b in EL:
     cx,cz=P(lo,la); an=np.arctan2((Y-cz)/rz,(X-cx)/rx); r=np.hypot((X-cx)/rx,(Y-cz)/rz)/(1+.09*np.sin(an*3+lo)+.05*np.sin(an*7+la)); water((1-r)*min(rx,rz)/2.2,a,b)
-im=Image.fromarray((np.clip(c,0,1)*255).astype('uint8')); b=io.BytesIO(); im.save(b,'WEBP',quality=80,method=6); print('tex',b.tell()); im.resize((1400,1120)).save('ground2.png')
+im=Image.fromarray((np.clip(c,0,1)*255).astype('uint8')); b=io.BytesIO(); im.save(b,'WEBP',quality=80,method=6); print('tex',b.tell()); im.resize((1400,1347)).save('ground3.png')
 # ---- 路线
 def simp(p,e):
     if len(p)<3: return p
@@ -92,4 +92,4 @@ for f in sorted(os.listdir('osrm')):
     j=json.load(open('osrm/'+f,encoding='utf8'))['routes'][0]; q=[P(*z) for z in j['geometry']['coordinates']]; R[f[:-5]]=[[round(a,3),round(b_,3)] for a,b_ in simp(q,.035)]
 R={k:v for k,v in R.items() if k[:3]!='big'}
 print({k:len(v) for k,v in R.items()})
-json.dump(dict(W=W,H=H,step=step,NX=NX,NY=NY,LA0=LA0,LA1=LA1,LX=[[round(a,2),round(float(np.interp(a,inv,xv))-W/2,3)] for a in np.arange(98.4,102.81,.1)],HB=base64.b64encode(zlib.compress(Hb.tobytes(),9)).decode(),R=R,TEX='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()),open('geo2.json','w'),separators=(',',':')); print(os.path.getsize('geo2.json'))
+json.dump(dict(KM=4.577,W=W,H=H,step=step,NX=NX,NY=NY,LA0=LA0,LA1=LA1,LX=[[round(a,2),round(float(np.interp(a,inv,xv))-W/2,3)] for a in np.arange(98.4,103.01,.1)],HB=base64.b64encode(zlib.compress(Hb.tobytes(),9)).decode(),R=R,TEX='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()),open('geo3.json','w'),separators=(',',':')); print(os.path.getsize('geo3.json'))
