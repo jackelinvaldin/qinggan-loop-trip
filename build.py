@@ -1,7 +1,7 @@
 # python build.py <geo.json> <vendor.js> <font包目录>  → index.html
 import sys,re,os,glob,json,base64
 geo,vendor,fdir=sys.argv[1:4]; rd=lambda p:open(p,encoding='utf-8').read()
-src={k:rd(f'src/{k}.js') for k in ['data','detail','models','scene','ui']}; page=rd('src/page.html')
+src={k:rd(f'src/{k}.js') for k in ['data','detail','plans','models','scene','ui']}; page=rd('src/page.html')
 def cut(a):
     from fontTools.ttLib import TTFont; from fontTools import subset; from fontTools.varLib import instancer
     f,h=a; import hashlib; k=f+'.'+hashlib.md5(str(sorted(h)).encode()).hexdigest()[:10]+'.css'
@@ -30,6 +30,6 @@ def font():  # DEV=1 时直接用上次的字体，改完文字后的正式构�
 def main():
     global page
     esc=lambda s:s.replace('</script','<\\/script')
-    for k,v in {'FONT':font(),'VENDOR':esc(rd(vendor)),'DATA':src['data']+'\n'+src['detail'],'MODELS':src['models'],'SCENE':src['scene'],'GEO':'const GEO='+rd(geo)+';','UI':src['ui']}.items(): page=page.replace(f'/*{k}*/',v)
+    for k,v in {'FONT':font(),'VENDOR':esc(rd(vendor)),'DATA':src['data']+'\n'+src['detail']+'\n'+src['plans'],'MODELS':src['models'],'SCENE':src['scene'],'GEO':'const GEO='+rd(geo)+';','UI':src['ui']}.items(): page=page.replace(f'/*{k}*/',v)
     open('index.html','w',encoding='utf-8').write(page); print('index.html',round(os.path.getsize('index.html')/1e6,2),'MB')
 if __name__=='__main__': main()

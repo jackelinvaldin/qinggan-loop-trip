@@ -2,36 +2,50 @@
 {
   const $ = s => document.querySelector(s), money = n => '¥' + n.toLocaleString('en-US');
   const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('qg-' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('qg-' + k, JSON.stringify(v)) } catch { } } };
-  let day = -1, tab = 'trip', fl = store.get('fl', 'a'), done = store.get('done', {}), playing = false;
+  let plan = planA(), CUR = plan.days, day = -1, tab = 'trip', grp = -1, fl = store.get('fl', 'a'), done = store.get('done', {}), playing = false;
   if (!FL[fl]) fl = 'a';
   const map = $('#map'), lab = $('#lab'), panel = $('#panel'), byId = Object.fromEntries(LM.map(l => [l[0], l]));
   const total = () => FL[fl].p + COST.reduce((a, c) => a + c[1], 0);
-  const stops = i => i === 4 ? [...DAYS[4].st, FL[fl].s] : DAYS[i].st;
+  const LATE = ['air', '23:20', '起飞，转西安', '21:00 前回到值机柜台。在西安过夜转机，16 日 09:00 到合肥。'];
+  const stops = i => { const D = CUR[i]; return i < 4 || D.fl === 0 ? D.st : [...D.st, D.fl ? LATE : FL[fl].s] };
   const xy = id => PT[id] ? PT[id] : [byId[id][2], byId[id][3], byId[id][1]];
 
-  $('#days').innerHTML = `<button data-d="-1">小环线<small>五天全程</small></button>` + DAYS.map((D, i) => `<button data-d="${i}" style="--c:${D.c}">${D.d} 日<small>${D.wk}</small></button>`).join('');
-  const TABS = [['trip', '行程'], ['cost', '预算'], ['note', '注意'], ['todo', '准备'], ['mark', '地标']];
+  const head = () => {
+    const A = plan.name === '方案A'; document.body.classList.toggle('alt', !A); document.title = '青甘小环线' + plan.name;
+    $('#pn').textContent = plan.name; $('#ps').textContent = A ? '2027 年 1 月 11 日至 15 日，三个人，两位驾驶员' : plan.ev; $('#plan').innerHTML = `<b class="${plan.w || ''}">${plan.name}</b>换方案`;
+    $('#days').innerHTML = `<button data-d="-1">小环线<small>五天全程</small></button>` + CUR.map((D, i) => `<button data-d="${i}" style="--c:${D.c}">${D.d} 日<small>${D.chg ? '有改动' : D.wk}</small></button>`).join('');
+  }; head();
+  const TABS = [['trip', '行程'], ['cost', '预算'], ['note', '注意'], ['emg', '意外'], ['todo', '准备'], ['mark', '地标']];
   $('#tabs').innerHTML = TABS.map(([k, n]) => `<button role="tab" data-t="${k}">${n}</button>`).join('');
 
   const seg = () => `<div class="seg" role="group" aria-label="返程航班">${Object.entries(FL).map(([k, f]) => `<button data-f="${k}" aria-pressed="${k === fl}">${f.n}</button>`).join('')}</div>`;
   const hm = m => m < 60 ? m + ' 分钟' : Math.floor(m / 60) + ' 小时' + (m % 60 ? ' ' + m % 60 + ' 分' : '');
   const rdBtn = r => `<li class="rd"><button data-r="${r.id}"><i class="ref">${r.ref}</i><span>${r.a}到${r.b}<small>${r.km} 公里，约 ${hm(r.min)}</small></span><em class="lv${r.lv}">${ROAD_LV[r.lv]}</em></button></li>`;
+  const dayBtn = (D, i) => `<button class="day" data-d="${i}" style="--dc:${D.c}"><div><h3><strong>${D.d} 日</strong> ${D.title}</h3></div><p class="mut">${facts(D, i)}</p></button>`;
+  const facts = (D, i) => D.km ? `${D.km} 公里，开车${D.drv}，${i < 4 ? '住' + D.sleep : D.fl === 0 ? D.title.slice(3) : '还车后飞合肥'}` : `今天不开车${i < 4 && D.sleep ? '，住' + D.sleep : ''}`;
+  const line = i => `<ol class="tl" style="--dc:${CUR[i].c}">${stops(i).map((s, k) => `${CUR[i].roads.filter(r => r.at === k).map(rdBtn).join('')}<li><time>${s[1]}</time><div ${s[0] ? `role="button" tabindex="0" data-p="${s[0]}" data-i="${k}" data-g="${i}"` : ''}><h3>${s[2]}${s[4] ? `<span class="drv ${s[4] === '乙' ? 'y' : ''}">${s[4]}开到这里</span>` : ''}</h3><p>${s[3]}</p></div></li>`).join('')}</ol>`;
+  const banner = small => { const o = plan.w === 'b' ? 'c' : 'b', D = CUR[plan.d - 11]; return `<div class="pl ${plan.w}"><h2><i>${plan.name}</i>${plan.ev}</h2>${small ? '' : `<p>${plan.txt}</p>${D.lag && plan.d === 15 ? '<p>还车会晚，先给租车行打电话。</p>' : ''}${CUR.some((D, i) => D.chg && D.r.join() !== DAYS[i].r.join()) ? '<p class="mut">灰色虚线是方案A 原来的路。</p>' : ''}`}${plan.on.length > 1 ? `<div class="wd"><span>哪天遇到的</span>${plan.on.map(d => `<button data-day="${d}" aria-pressed="${d === plan.d}">${d} 日</button>`).join('')}</div>` : ''}<div class="pb"><button data-w="${o}">换成方案${o.toUpperCase()}</button><button data-home>回到方案A</button><button data-list>其他意外</button></div></div>` };
   const PAN = {
     trip() {
-      if (day < 0) return `<h2>五天四晚，顺时针绕一圈回西宁</h2><p class="mut">点一天，看当天路线和钟点。甲、乙是两位驾驶员的换手安排。</p><div style="margin-top:8px">${DAYS.map((D, i) => `<button class="day" data-d="${i}" style="--dc:${D.c}"><div><h3><strong>${D.d} 日</strong> ${D.title}</h3></div><p class="mut">${D.km} 公里，开车${D.drv}，${i < 4 ? '住' + D.sleep : '还车后飞合肥'}</p></button>`).join('')}</div>
+      if (day < 0 && plan.w) return `${banner()}${plan.same ? '<p class="mut" style="margin-top:14px">路线和钟点都不用改，照方案A 走。</p>' : ''}<div style="margin-top:6px">${CUR.map((D, i) => D.chg ? `<section class="cd" style="--dc:${D.c}"><h3><strong>${D.d} 日</strong> ${D.title}<em>有改动</em></h3><p class="mut">${facts(D, i)}</p>${line(i)}</section>` : dayBtn(D, i)).join('')}</div>`;
+      if (day < 0) return `<button class="alt" data-list>遇到意外？点这里换方案B、方案C</button><h2>五天四晚，顺时针绕一圈回西宁</h2><p class="mut">点一天，看当天路线和钟点。甲、乙是两位驾驶员的换手安排。</p><div style="margin-top:8px">${CUR.map(dayBtn).join('')}</div>
         <div class="sum"><p>每人大约，含税机票</p><b>${money(total() + SPARE)}</b><p>其中 ${SPARE} 元是机动钱。全程约 1,100 公里，按 1,200 公里算油费。</p></div>`;
-      const D = DAYS[day];
-      return `<div style="--dc:${D.c}"><h2>${D.d} 日 ${D.title}</h2><p class="facts"><span><b>${D.km}</b> 公里</span><span>开车<b>${D.drv.replace('约', '')}</b></span>${D.alt ? `<span>住<b>${D.sleep}</b>，海拔 ${D.alt}</span>` : ''}<span>${D.sun}</span></p>${day === 4 ? seg() : ''}<p class="mut">点地点或道路看详情。</p><ol class="tl">${stops(day).map((s, i) => `${ROADS.filter(r => r.day === day && r.at === i).map(rdBtn).join('')}<li><time>${s[1]}</time><div role="button" tabindex="0" data-p="${s[0]}" data-i="${i}"><h3>${s[2]}${s[4] ? `<span class="drv ${s[4] === '乙' ? 'y' : ''}">${s[4]}开到这里</span>` : ''}</h3><p>${s[3]}</p></div></li>`).join('')}</ol><div class="warn"><b>${day === 4 ? '底线' : '走不通怎么办'}</b><p>${D.b}</p></div></div>`;
+      const D = CUR[day];
+      return `${plan.w ? banner(1) : ''}<div style="--dc:${D.c}"><h2>${D.d} 日 ${D.title}</h2><p class="facts"><span><b>${D.km}</b> 公里</span><span>开车<b>${D.drv.replace('约', '')}</b></span>${D.alt ? `<span>住<b>${D.sleep}</b>，海拔 ${D.alt}</span>` : ''}<span>${D.sun}</span></p>${day === 4 && D.fl == null ? seg() : ''}<p class="mut">点地点或道路看详情。</p>${line(day)}${D.b ? `<div class="warn"><b>${day === 4 ? '底线' : '走不通怎么办'}</b><p>${D.b}</p>${day < 4 ? '<button class="go" data-list>看其他意外</button>' : ''}</div>` : ''}</div>`;
     },
     cost() {
-      const mx = FL.a.p; return `<h2>预算明细</h2><p class="mut">按三人平摊。先选返程航班，票价会跟着变。</p>${seg()}<ul class="cost">${COST.map(([n, v, d], i) => { v = i ? v : FL[fl].p; return `<li><div><span>${n}</span><span>${money(v)}</span></div><div class="bar"><i style="width:${v / mx * 100}%"></i></div><p class="mut">${d}</p></li>` }).join('')}<li class="x"><div><span>机动钱</span><span>${money(SPARE)}</span></div><div class="bar"><i style="width:${SPARE / mx * 100}%"></i></div><p class="mut">改线、多住一晚、买药</p></li></ul>
+      const mx = FL.a.p; return `<h2>预算明细</h2><p class="mut">按三人平摊。先选返程航班，票价会跟着变。${plan.w ? '这里是方案A 的预算，' + plan.name + ' 多出来的住宿、改签、油费从机动钱里出。' : ''}</p>${seg()}<ul class="cost">${COST.map(([n, v, d], i) => { v = i ? v : FL[fl].p; return `<li><div><span>${n}</span><span>${money(v)}</span></div><div class="bar"><i style="width:${v / mx * 100}%"></i></div><p class="mut">${d}</p></li>` }).join('')}<li class="x"><div><span>机动钱</span><span>${money(SPARE)}</span></div><div class="bar"><i style="width:${SPARE / mx * 100}%"></i></div><p class="mut">改线、多住一晚、买药</p></li></ul>
         <div class="sum"><p>每人合计</p><b>${money(total() + SPARE)}</b><p>三人一共 ${money((total() + SPARE) * 3)}</p></div>
         <div class="warn"><b>机票这项要再核对</b><p>截图上这个组合的往返总价是 ${FL[fl].p - 400} 元，没写含不含税。参考方案的 1,320 元比 920 元正好多 400 元，像是机建和燃油费，所以这里也加上 400 元算。如果付款页显示 ${FL[fl].p - 400} 元就是全部，每人还能省 400 元。</p></div>
         <p class="mut" style="margin-top:14px">没算进去：租车押金、保险不赔的部分、第二位驾驶员的加人费、合肥市区到新桥机场的车费。住宿、餐费、过路费是估算，还没有逐家询价。</p>`
     },
     note() { return `<h2>先记住三件事：白天开、早点睡、每天先问路</h2>${NOTE.map(([h, l]) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><ul class="note">${l.map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join('')}</ul></div>`).join('')}<div class="sec"><h2 style="font-size:19px">资料来源</h2><p class="mut">查于 2026 年 12 月 29 日，路况每天在变。沙盘上的山画高了，地标位置是示意，不能当导航用。</p><ul class="src">${SRC.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ul></div>` },
+    emg() {
+      const sec = (h, p, b) => `<div class="sec"><h2 style="font-size:19px">${h}</h2>${p ? `<p class="mut">${p}</p>` : ''}${b}</div>`, rows = l => `<ul class="note">${l.map(([a, b, c]) => `<li><b>${a}</b><p>${b}</p><p>${c}</p></li>`).join('')}</ul>`;
+      return `<h2>出了意外怎么办</h2><p class="mut">方案A 是原来的行程。遇到哪种情况，就点它的方案B，沙盘上的路线和计划表会一起换掉；方案B 走不通再点方案C。</p><div class="warn"><b>有生命危险，先打 120</b><p>高速救援 12122，交通事故 122，报警 110，问路况 12328。</p></div><div class="gp">${['全部', ...EMG.map(g => g[0])].map((h, i) => `<button data-grp="${i - 1}" aria-pressed="${i - 1 === grp}">${h}</button>`).join('')}</div>${EMG.map(([h, l], g) => grp >= 0 && grp !== g ? '' : sec(h, '', l.map(([n], j) => `<div class="em"><b>${n}</b>${['b', 'c'].map(w => `<button class="${w}" data-e="${g},${j},${w}" aria-pressed="${plan.g === g && plan.j === j && plan.w === w}">方案${w.toUpperCase()}</button>`).join('')}</div>`).join(''))).join('')}${sec('耽误一天砍哪里', '多住一晚，每人约多花 200 元：房费 65、吃饭 75、多租一天车 61。', rows(CUT))}${sec('最近的医院', '号码是网上查到的，没有打过。出发前各打一次。', rows(HOSP))}${sec('在哪里加油', '地图上标出的加油站，冬天开不开没有查到。', rows(FUEL))}${sec('还要打电话问清的', '', ASK.map(([h, l]) => `<h3 style="margin-top:12px">${h}</h3><ul class="ask">${l.map(t => `<li>${t}</li>`).join('')}</ul>`).join(''))}`;
+    },
     todo() { return `<h2>出发前要办的事</h2><p class="mut">打勾只存在你这台设备上。</p>${TODO.map(([h, l], i) => `<div class="sec todo"><h2 style="font-size:19px">${h}</h2>${l.map((t, j) => `<label><input type="checkbox" id="k${i}-${j}" ${done[i + '-' + j] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`).join('')}` },
-    mark() { const g = (h, p, f) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><p class="mut">${p}</p><div class="marks">${LM.filter(f).map(l => { const D = DAYS.find(d => d.d === l[7]); return `<button data-m="${l[0]}" ${D ? `class="r" style="--dc:${D.c}"` : ''}>${l[1]}</button>` }).join('')}</div></div>`; return `<h2>沙盘上的 ${LM.length} 个地标</h2><p class="mut">点一个，沙盘会飞过去。</p>${g('会到或会路过', '颜色对应哪一天。', l => l[7])}${REG.map(([h, ids]) => { const s = ids.split(' '); return g(h, '这次不去。', l => !l[7] && s.includes(l[0])) }).join('')}<div class="sec"><h2 style="font-size:19px">路线上的道路</h2><p class="mut">路况是 ${ROAD_DATE}官方公告，每天在变。</p>${DAYS.map((D, i) => `<h3 style="margin-top:14px;color:${D.c}">${D.d} 日</h3><ul class="tl">${ROADS.filter(r => r.day === i).map(rdBtn).join('')}</ul>`).join('')}</div>` },
+    mark() { const g = (h, p, f) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><p class="mut">${p}</p><div class="marks">${LM.filter(f).map(l => { const D = DAYS.find(d => d.d === l[7]); return `<button data-m="${l[0]}" ${D ? `class="r" style="--dc:${D.c}"` : ''}>${l[1]}</button>` }).join('')}</div></div>`; return `<h2>沙盘上的 ${LM.length} 个地标</h2><p class="mut">点一个，沙盘会飞过去。</p>${g('会到或会路过', '颜色对应哪一天。', l => l[7])}${REG.map(([h, ids]) => { const s = ids.split(' '); return g(h, '这次不去。', l => !l[7] && s.includes(l[0])) }).join('')}<div class="sec"><h2 style="font-size:19px">路线上的道路</h2><p class="mut">路况是 ${ROAD_DATE}官方公告，每天在变。</p>${CUR.map(D => D.roads.length ? `<h3 style="margin-top:14px;color:${D.c}">${D.d} 日</h3><ul class="tl">${D.roads.map(rdBtn).join('')}</ul>` : '').join('')}</div>` },
   };
   const paint = top => { panel.innerHTML = PAN[tab](); if (top) panel.scrollTop = 0; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab)); document.querySelectorAll('#days button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === day)) };
 
@@ -47,8 +61,8 @@
   const size = it => it.w ? it : Object.assign(it, { w: it.e.offsetWidth, h: it.e.offsetHeight });
   const drop = l => l.forEach(s => { s.e.remove(); s.o && s.o.remove(); s.ln && s.ln.remove() });
   const buildStops = () => {
-    drop(st); drop(rds); st = []; rds = []; if (day < 0) return; const D = DAYS[day], seen = {};
-    stops(day).forEach((s, i) => { const [lo, la, n] = xy(s[0]); if (seen[s[0]]) return; seen[s[0]] = 1; const bed = i && s[0] === ['ckz', 'gc', 'ql', 'xn'][day], mk = c => { const o = document.createElement('div'); o.className = c; o.style.setProperty('--dc', D.c); lab.prepend(o); return o }, ln = mk('lead'), o = mk('dot'); st.push(item('s' + s[0], E('stop' + (bed ? ' bed' : ''), `<i>${s[1]}</i>${n}`, `--dc:${D.c}`), { id: s[0], o, ln, p: S.snap(day, S.P(lo, la), PT[s[0]] ? 9 : 3), click: () => spot(s[0], i) })) });
+    drop(st); drop(rds); st = []; rds = []; if (day < 0) return; const D = CUR[day], seen = {}, ends = stops(day).filter(s => s[0]), bedAt = day < 4 && D.st.some(s => s[0]) ? ends[ends.length - 1][0] : '';
+    stops(day).forEach((s, i) => { if (!s[0]) return; const [lo, la, n] = xy(s[0]); if (seen[s[0]]) return; seen[s[0]] = 1; const bed = s[0] === bedAt && (i || !D.km), mk = c => { const o = document.createElement('div'); o.className = c; o.style.setProperty('--dc', D.c); lab.prepend(o); return o }, ln = mk('lead'), o = mk('dot'); st.push(item('s' + s[0], E('stop' + (bed ? ' bed' : ''), `<i>${s[1]}</i>${n}`, `--dc:${D.c}`), { id: s[0], o, ln, p: S.snap(day, S.P(lo, la), PT[s[0]] ? 5 : 3), click: () => spot(s[0], i) })) });
     S.roads.forEach(w => { if (w.r.day === day) rds.push(item(w.r.id, E('ref', w.r.ref), { w3: w, click: () => road(w.r.id) })) });
   };
   const over = (a, b, m) => a[0] < b[0] + b[2] + m && a[0] + a[2] + m > b[0] && a[1] < b[1] + b[3] + m && a[1] + a[3] + m > b[1];
@@ -116,43 +130,61 @@
   const mark = id => { sel = id; for (const l of lmsk) l.e.classList.toggle('sel', l.id === id); for (const d of rds) d.e.classList.toggle('sel', d.key === id) };
   const shut = () => { $('#tip').hidden = true; document.body.classList.remove('open'); mark(null); S && S.light(null) };
   // 这次不去的地方，算一下离路线的直线距离
-  const off = l => { if (!S) return ''; const [x, z] = S.P(l[2], l[3]); let b = 1e9; for (const k in GEO.R) for (const p of GEO.R[k]) b = Math.min(b, Math.hypot(p[0] - x, p[1] - z)); const km = b * GEO.KM; return km < 3 ? '就在路边' : `最近处直线约 ${km < 20 ? Math.round(km) : Math.round(km / 5) * 5} 公里，开车更远` };
+  const off = l => { if (!S) return ''; const [x, z] = S.P(l[2], l[3]); let b = 1e9; for (const D of CUR) for (const k of D.r) for (const p of GEO.R[k] || GEO.X[k]) b = Math.min(b, Math.hypot(p[0] - x, p[1] - z)); const km = b * GEO.KM; return km < 3 ? '就在路边' : `最近处直线约 ${km < 20 ? Math.round(km) : Math.round(km / 5) * 5} 公里，开车更远` };
   const spot = (id, i) => {
-    const l = byId[id], f = INFO[id] || {}, v = []; DAYS.forEach((D, d) => stops(d).forEach((s, j) => { if (s[0] === id) v.push([d, D, s, j]) }));
+    const l = byId[id], f = INFO[id] || {}, v = []; CUR.forEach((D, d) => stops(d).forEach((s, j) => { if (s[0] === id) v.push([d, D, s, j]) }));
     let me = v.find(a => a[0] === day && (i == null || a[3] === +i)) || v[0]; const D = me ? me[1] : l && DAYS.find(d => d.d === l[7]);
     S && S.light(null); mark(id);
-    card(D ? D.c : '#75625a', `<h3>${l ? l[1] : PT[id][2]}</h3><em>${me ? v.map(a => `${a[1].d} 日 ${a[2][1]}`).join('，') : D ? `${D.d} 日路过，不专门停` : '这次不去'}</em><p>${l ? l[6] : f.p || ''}</p><dl>${row('安排', me && me[2][2])}${row('海拔', f.alt)}${row('离路线', !D && l ? off(l) : '')}${row('开放', f.open)}${row('门票', f.fee)}${row('提醒', f.tip)}</dl>${me && me[0] !== day ? `<button class="go" data-d="${me[0]}">看 ${me[1].d} 日行程</button>` : ''}`);
+    card(D ? D.c : '#75625a', `<h3>${l ? l[1] : PT[id][2]}</h3><em>${me ? v.map(a => `${a[1].d} 日 ${a[2][1]}`).join('，') : D ? CUR[D.d - 11].chg ? `方案A 里 ${D.d} 日会到，${plan.name}不去` : `${D.d} 日路过，不专门停` : '这次不去'}</em><p>${l ? l[6] : f.p || ''}</p><dl>${row('安排', me && me[2][2])}${row('海拔', f.alt)}${row('离路线', !D && l ? off(l) : '')}${row('开放', f.open)}${row('门票', f.fee)}${row('提醒', f.tip)}</dl>${me && me[0] !== day ? `<button class="go" data-d="${me[0]}">看 ${me[1].d} 日行程</button>` : ''}`);
   };
   const road = id => {
-    const r = ROADS.find(r => r.id === id), D = DAYS[r.day], n = ROADS.indexOf(r); if (S) S.light(id); mark(id);
-    card(D.c, `<h3><i class="ref">${r.ref}</i>${r.n}</h3><em>${D.d} 日，${r.a}到${r.b}</em><dl>${row('里程', `${r.km} 公里，不停车约 ${hm(r.min)}`)}${row('路况', `<b class="lv${r.lv}">${ROAD_LV[r.lv]}</b>${r.st}`)}${row('怎么开', r.tip)}</dl><p class="mut">路况是 ${ROAD_DATE}的官方公告，出发当天再查：<a href="https://jtyst.qinghai.gov.cn/" target="_blank" rel="noopener">省交通运输厅</a>，电话 12328。</p><div class="pn">${n ? `<button data-r="${ROADS[n - 1].id}">上一段</button>` : '<span></span>'}${n < ROADS.length - 1 ? `<button data-r="${ROADS[n + 1].id}">下一段</button>` : ''}</div>`);
+    const all = CUR.flatMap(D => D.roads), r = all.find(r => r.id === id), D = CUR[r.day], n = all.indexOf(r); if (S) S.light(id); mark(id);
+    card(D.c, `<h3><i class="ref">${r.ref}</i>${r.n}</h3><em>${D.d} 日，${r.a}到${r.b}</em><dl>${row('里程', `${r.km} 公里，不停车约 ${hm(r.min)}`)}${row('路况', `<b class="lv${r.lv}">${ROAD_LV[r.lv]}</b>${r.st}`)}${row('怎么开', r.tip)}</dl><p class="mut">路况是 ${ROAD_DATE}的官方公告，出发当天再查：<a href="https://jtyst.qinghai.gov.cn/" target="_blank" rel="noopener">省交通运输厅</a>，电话 12328。</p><div class="pn">${n ? `<button data-r="${all[n - 1].id}">上一段</button>` : '<span></span>'}${n < all.length - 1 ? `<button data-r="${all[n + 1].id}">下一段</button>` : ''}</div>`);
   };
-  const pads = () => S.setPad(poster() ? { l: 50, r: 50, t: 70, b: 190 } : { l: 6, r: 6, t: 6, b: 6 });
-  const setDay = (d, ms) => { day = d; shut(); if (S) { S.stop(); playing = false; playUI(); buildStops(); S.setCar(Math.max(0, d), d < 0 ? .52 : 0); S.view(d, ms); choose(); S.touch() } tab = 'trip'; paint(1) };
+  const isFull = () => document.body.classList.contains('full'), pads = () => S.setPad(poster() ? { l: 50, r: 50, t: 70, b: 190 } : isFull() ? { l: 10, r: document.body.classList.contains('drawer') ? 336 : 10, t: 60, b: 10 } : { l: 6, r: 6, t: 6, b: 6 });
+  const setDay = (d, ms) => { day = d; shut(); if (S) { S.stop(); playing = false; playUI(); buildStops(); S.setCar(Math.max(0, d), d < 0 ? .52 : 0); S.view(d, ms); choose(); S.touch() } tab = 'trip'; paint(1); inDays() };
+  const inDays = () => { const b = $(`#days [data-d="${day}"]`), w = b.parentNode; w.scrollLeft = b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2 };
   const playUI = () => { $('#play b').textContent = playing ? '停下' : '开车走一遍'; $('#play path').setAttribute('d', playing ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M4 2l10 6-10 6z') };
-  const run = (i, all) => { S.play(i, 9000, () => { }, () => { if (all && i < 4) run(i + 1, 1); else { playing = false; playUI() } }) };
+  const run = (i, all) => { if (S.empty(i)) { if (all && i < 4) return run(i + 1, 1); playing = false; return playUI() } S.play(i, 9000, () => { }, () => { if (all && i < 4) run(i + 1, 1); else { playing = false; playUI() } }) };
 
-  const up = () => { if (innerWidth < 1050) scrollTo({ top: 0, behavior: 'smooth' }) };
-  const stopAt = e => { const p = e.target.closest('[data-p]'); if (!p) return; const id = p.dataset.p; spot(id, p.dataset.i); if (S) { const s = st.find(s => s.id === id); S.focus(id, 900, s && s.p); choose() } up(); return true };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.p && stopAt(e)) e.preventDefault() });
+  // 换方案：路线、日期条、计划表一起换
+  const setPlan = p => { plan = p; CUR = p.days; if (S) { S.stop(); S.light(null); S.setPlan(CUR) } head(); setDay(-1); if (isFull() && plan.w) drawer(true); up() };
+  const drawer = on => { document.body.classList.toggle('drawer', on); $('#sheet').textContent = on ? '收起' : '行程'; inDays(); if (S) { pads(); S.view(day); choose(); S.touch() } };
+  const list = () => { tab = 'emg'; paint(1); if (isFull()) drawer(true); else if (innerWidth < 1050) $('#side').scrollIntoView({ behavior: 'smooth' }) };
+  const up = () => { if (innerWidth < 1050 && !isFull()) scrollTo({ top: 0, behavior: 'smooth' }) };
+  const stopAt = e => { const p = e.target.closest('[data-p]'); if (!p) return; const id = p.dataset.p, g = p.dataset.g; if (g != null && +g !== day) setDay(+g); spot(id, p.dataset.i); if (S) { const s = st.find(s => s.id === id), q = xy(id); S.focus(id, 900, s ? s.p : S.P(q[0], q[1])); choose() } up(); return true };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#tip').hidden && isFull()) setFull(false); shut() } else if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.p && stopAt(e)) e.preventDefault() });
   document.addEventListener('click', e => {
     if (!e.target.closest('button') && stopAt(e)) return;
     const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
-    if (q.d) { setDay(+q.d); if (innerWidth < 1050 && b.classList.contains('day')) scrollTo({ top: 0, behavior: 'smooth' }) } else if (q.t) { tab = q.t; paint(1) } else if (q.f) { fl = q.f; store.set('fl', fl); if (S && day === 4) { shut(); buildStops(); choose(); S.touch() } paint() } else if (q.x != null) shut()
-    else if (q.r) { const r = ROADS.find(r => r.id === q.r); if (day >= 0 && r.day !== day) setDay(r.day); road(q.r); if (S) { S.focusRoad(q.r); choose() } up() } else if (q.m && S) { spot(q.m); S.focus(q.m); choose(); up() }
+    if (q.e) { const [g, j, w] = q.e.split(','); setPlan(planOf(+g, +j, w, plan.g === +g && plan.j === +j ? plan.d : day + 11)) } else if (q.w) setPlan(planOf(plan.g, plan.j, q.w, plan.d)); else if (q.day) setPlan(planOf(plan.g, plan.j, plan.w, +q.day)); else if (q.home != null) setPlan(planA()); else if (q.list != null) list(); else if (q.grp) { grp = +q.grp; paint() }
+    else if (q.d) { setDay(+q.d); if (innerWidth < 1050 && b.classList.contains('day')) scrollTo({ top: 0, behavior: 'smooth' }) } else if (q.t) { tab = q.t; paint(1) } else if (q.f) { fl = q.f; store.set('fl', fl); if (S && day === 4) { shut(); buildStops(); choose(); S.touch() } paint() } else if (q.x != null) shut()
+    else if (q.r) { const r = CUR.flatMap(D => D.roads).find(r => r.id === q.r); if (day >= 0 && r.day !== day) setDay(r.day); road(q.r); if (S) { S.focusRoad(q.r); choose() } up() } else if (q.m && S) { spot(q.m); S.focus(q.m); choose(); up() }
   });
   panel.addEventListener('change', e => { if (e.target.type === 'checkbox') { done[e.target.id.slice(1)] = e.target.checked; store.set('done', done) } });
+  // 手机横屏全屏。能锁方向的手机直接转；不能锁的（iPhone）把页面自己转 90 度，指针坐标跟着换算
+  let rot = false, native = false; const app = $('#app'), box0 = map.getBoundingClientRect.bind(map);
+  map.getBoundingClientRect = () => rot ? new DOMRect(0, 0, map.clientWidth, map.clientHeight) : box0();
+  const turn = () => { rot = isFull() && innerWidth < innerHeight; document.body.classList.toggle('rot', rot); app.style.width = rot ? innerHeight + 'px' : ''; app.style.height = rot ? innerWidth + 'px' : '' };
+  for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'wheel']) window.addEventListener(t, e => { if (!rot || e.rx != null) return; const x = e.clientX, y = e.clientY, u = y, v = innerWidth - x; for (const [k, n] of [['rx', x], ['ry', y], ['clientX', u], ['clientY', v], ['pageX', u], ['pageY', v]]) Object.defineProperty(e, k, { value: n, configurable: true }) }, { capture: true, passive: true });
+  const setFull = async on => {
+    document.body.classList.toggle('full', on); $('#full').textContent = on ? '退出' : '横屏看'; $('#full').setAttribute('aria-label', on ? '退出全屏' : '横屏全屏看沙盘'); shut(); turn(); drawer(false);
+    if (on) { scrollTo(0, 0); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); native = true; await screen.orientation.lock('landscape') } catch { } turn() }
+    else { native = false; try { screen.orientation.unlock() } catch { } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) }
+  };
+  $('#full').onclick = () => setFull(!isFull()); $('#sheet').onclick = () => { if (tab === 'mark') { tab = 'trip'; paint(1) } drawer(!document.body.classList.contains('drawer')) };
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && native && isFull()) setFull(false); else turn() }); addEventListener('resize', turn);
   paint();
   if (S) {
     const z = $('#zoom').children; z[0].onclick = () => S.zoom(.72); z[1].onclick = () => S.zoom(1.38); z[2].onclick = () => { shut(); S.view(day); choose() };
     $('#play').onclick = () => { playing = !playing; if (playing) { run(Math.max(0, day), day < 0) } else S.stop(); playUI() };
     // 拖拽控件会捕获指针，按钮要先拦下来；标注则允许从上面开始拖
-    for (const s of ['#zoom', '#play', '#tip']) $(s).addEventListener('pointerdown', e => e.stopPropagation());
+    for (const s of ['#zoom', '#play', '#tip', '#bar']) $(s).addEventListener('pointerdown', e => e.stopPropagation());
     // 点地图：先看点到的字，再看贴着的路，然后是模型，最后是附近的路
-    const at = e => { const l = document.elementFromPoint(e.clientX, e.clientY)?.closest('.lm,.stop,.ref'), it = l && active().find(a => a.e === l && a.on); if (it) return it.click; const b = map.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = S.pickRoad(x, y, e.pointerType === 'touch' ? 20 : 12); if (r && r.d < 6) return () => road(r.id); const id = S.pick(x, y); return id ? () => spot(id) : r && (() => road(r.id)) };
+    const at = e => { const l = document.elementFromPoint(e.rx ?? e.clientX, e.ry ?? e.clientY)?.closest('.lm,.stop,.ref'), it = l && active().find(a => a.e === l && a.on); if (it) return it.click; const b = map.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = S.pickRoad(x, y, e.pointerType === 'touch' ? 20 : 12); if (r && r.d < 6) return () => road(r.id); const id = S.pick(x, y); return id ? () => spot(id) : r && (() => road(r.id)) };
     let dn, mv = 0; map.addEventListener('pointerdown', e => dn = [e.clientX, e.clientY]);
-    map.addEventListener('click', e => { if (e.target.closest('#zoom,#play,#tip') || !dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6) return; const f = at(e); if (f) { e.stopPropagation(); f() } });
-    map.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || e.timeStamp - mv < 60) return; mv = e.timeStamp; map.style.cursor = !e.target.closest('#zoom,#play,#tip') && at(e) ? 'pointer' : '' });
+    map.addEventListener('click', e => { if (e.target.closest('#zoom,#play,#tip,#bar') || !dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6) return; const f = at(e); if (f) { e.stopPropagation(); f() } });
+    map.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || e.timeStamp - mv < 60) return; mv = e.timeStamp; map.style.cursor = !e.target.closest('#zoom,#play,#tip,#bar') && at(e) ? 'pointer' : '' });
     for (const n of ['wheel']) $('#tip').addEventListener(n, e => e.stopPropagation());
     const ro = new ResizeObserver(() => { lmsk.concat(st, rds).forEach(i => i.w = 0); pads(); S.size(); S.view(day, 0); choose() }); ro.observe(map);
     Promise.all([S.ready, document.fonts ? document.fonts.ready : 0]).then(() => { lmsk.forEach(i => i.w = 0); pads(); S.size(); S.setCar(0, .52); S.view(day, 0); choose(); S.start(layout); setTimeout(() => $('#load').classList.add('off'), 120) });

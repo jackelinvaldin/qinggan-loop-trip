@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>青甘小环线方案A</title>
-<meta name="claude:search" content="青甘小环线冬季自驾行程页：一张卡通三维沙盘地图，画出西宁、青海湖、茶卡、祁连、岗什卡一圈，加上张掖、武威、贵德一带共 79 个地标，标出五天四晚的路线。可以按天看路线、播放小车行驶、点地标看介绍，并查看行程、预算、注意事项和准备清单。奶油色界面，木框沙盘风格。">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fbeed6">
+<meta name="claude:search" content="青甘小环线冬季自驾行程页：一张卡通三维沙盘地图，画出西宁、青海湖、茶卡、祁连、岗什卡一圈，加上张掖、武威、贵德一带共 79 个地标，标出五天四晚的路线。可以按天看路线、播放小车行驶、点地标看介绍，也可以点 48 种意外情况换成方案B、方案C 的路线和计划表，手机能横屏全屏看。还有预算、注意事项和准备清单。奶油色界面，木框沙盘风格。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fbeed6">
 <style>
 /*FONT*/
 :root{color-scheme:light;--bg:#fbeed6;--card:#fffaf0;--ink:#3a2a26;--mut:#75625a;--line:#ecd9b8;--hot:#c8420f;--c:#c8420f}
@@ -17,7 +17,7 @@ b,h1,h2,h3,strong{font-weight:800}
 header{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:0 6px}
 h1{font-size:26px;line-height:1.15;white-space:nowrap}
 header p{color:var(--mut);font-size:14px;white-space:nowrap}
-#days{display:flex;gap:6px;margin-left:auto;overflow-x:auto;scrollbar-width:none;padding:3px}
+#days{position:relative;display:flex;gap:6px;margin-left:auto;overflow-x:auto;scrollbar-width:none;padding:3px}
 #days button{flex:none;min-height:46px;padding:4px 14px;border-radius:14px;line-height:1.25;font-size:15px;font-weight:700;text-align:center}
 #days small{display:block;font-size:13px;font-weight:500;color:var(--mut)}
 #days button:not([aria-pressed=true]):hover{background:#f5e0bb}
@@ -51,7 +51,7 @@ header p{color:var(--mut);font-size:14px;white-space:nowrap}
 [hidden]{display:none!important}
 #load{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:800;color:#fff;background:#72b9c6;transition:opacity .4s}#load.off{opacity:0;pointer-events:none}
 #side{background:var(--card);border-radius:22px;display:flex;flex-direction:column;overflow:hidden}
-#tabs{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:2px solid var(--line);flex:none;background:var(--card)}
+#tabs{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:2px solid var(--line);flex:none;background:var(--card)}
 #tabs button{min-height:52px;font-weight:700;color:var(--mut);border-bottom:4px solid transparent;margin-bottom:-2px}
 #tabs [aria-selected=true]{color:var(--hot);border-color:var(--hot)}
 #panel{overflow-y:auto;padding:18px 20px 28px;flex:1;scrollbar-width:thin;scrollbar-color:#dcc296 transparent}
@@ -79,6 +79,16 @@ h2{font-size:23px;line-height:1.25;margin-bottom:6px;text-wrap:balance}h3{font-s
 .cost div{display:flex;justify-content:space-between;font-weight:700}
 .bar{height:9px;border-radius:5px;background:#f3e2c1;margin:4px 0 3px;overflow:hidden}.bar i{display:block;height:100%;background:#17a2a0;border-radius:5px}
 .cost li.x .bar i{background:#e3a52c}
+.em{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed #dcc296}.em>b{font-size:15.5px;font-weight:700;line-height:1.4}
+.em button{min-height:44px;padding:4px 11px;border-radius:12px;font-weight:700;font-size:14.5px;background:#dcefe2;color:#14603a}.em .c{background:#fbe5c4;color:#7d4500}.em [aria-pressed=true]{background:#1f7a4d;color:#fff}.em .c[aria-pressed=true]{background:#a35c00}
+.gp{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}.gp button,.wd button{min-height:44px;padding:4px 13px;border-radius:12px;background:#f7ecd5;font-size:14.5px;font-weight:700}.gp [aria-pressed=true],.wd [aria-pressed=true]{background:var(--ink);color:#fff}
+.pl{border-radius:16px;padding:14px 16px;background:#e3f2e7}.pl.c{background:#fdeccf}.pl h2{font-size:19px;margin:0}.pl i{font-style:normal;display:inline-block;background:#1f7a4d;color:#fff;border-radius:8px;padding:1px 9px;margin-right:8px;font-size:16px}.pl.c i{background:#a35c00}.pl p{font-size:15px;margin-top:8px}.pl+div{margin-top:18px!important}
+.wd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:14.5px}.wd span{width:100%}.wd button,.pb button{background:#fffaf0}.pb{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.pb button{min-height:44px;padding:4px 14px;border-radius:12px;font-weight:700;font-size:14.5px}
+.cd{padding:14px 0 4px;border-bottom:1px dashed #dcc296}.cd strong{color:var(--dc)}.cd h3 em{font-style:normal;font-size:13px;font-weight:700;margin-left:8px;padding:1px 8px;border-radius:8px;background:#ffe3cf;color:#9a3410}
+button.alt{display:block;width:100%;min-height:48px;padding:8px 14px;border-radius:14px;background:#e3f2e7;color:#14603a;font-weight:700;margin-bottom:16px;text-align:left}
+#pn{margin-left:2px}.alt #pn{color:var(--hot)}
+#bar{position:absolute;right:14px;top:14px;display:flex;gap:8px;z-index:5}#bar button{min-height:44px;padding:4px 14px;border-radius:14px;background:var(--card);font-size:15px;font-weight:700;box-shadow:0 2px 0 #d9bd8f,0 5px 14px #6b3f1e3d}#bar button:hover{background:#f7e4c2}#plan b{margin-right:7px;color:var(--hot)}#plan .b{color:#1f7a4d}#plan .c{color:#a35c00}
+#sheet,#full{display:none}.ask{list-style:disc;padding-left:20px;font-size:15px;color:#59463f}.ask li{padding:3px 0}
 .note li{padding:9px 0;border-bottom:1px dashed #dcc296}.note b{display:block}.note p{font-size:15px;color:#59463f}
 .todo label{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px dashed #dcc296;cursor:pointer;font-size:15.5px;min-height:44px}
 .todo input{width:22px;height:22px;margin:1px 0;accent-color:#17a2a0}.todo input:checked+span{text-decoration:line-through;color:var(--mut)}
@@ -93,9 +103,22 @@ a{color:#0f5fae}.src li{padding:5px 0;font-size:14.5px}
  .area{font-size:14px}}
 @media(max-width:1049px){#tip{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:46svh;border-radius:20px 20px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -4px 26px #6b3f1e52}.open #panel{padding-bottom:50svh}}
 @media(max-width:560px){#lab .ref{font-size:11.5px;padding:3px 5px}.lm,.lm.on{font-size:12.5px}.stop{font-size:13px;padding:4px 8px}#map{height:min(56svh,96vw)}#play{padding-right:14px;font-size:15px}}
+/* 手机横屏全屏 */
+@media(max-width:1049px),(pointer:coarse){#full{display:block}}
+@media(max-width:560px){#bar{top:10px;right:10px;gap:6px}#bar button{font-size:14px;padding:4px 11px}}
+body.full{overflow:hidden;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}body.rot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px)}
+.full #app{position:fixed;left:0;top:0;width:100%;height:100%;z-index:50;display:block;padding:0;background:#72b9c6;overflow:hidden}.rot #app{left:100%;transform:rotate(90deg);transform-origin:0 0}
+.full #map{position:absolute;inset:0;height:auto;border-radius:0}.full header{position:absolute;left:calc(10px + var(--sl));top:8px;z-index:6;padding:0;display:block;max-width:calc(100% - 282px - var(--sl) - var(--sr))}.full header>div{display:none}
+.full #days{width:auto;max-width:100%;margin:0;padding:3px;background:var(--card);border-radius:16px;box-shadow:0 2px 0 #d9bd8f,0 5px 14px #6b3f1e3d}.full #days button{padding:2px 10px;min-height:44px;font-size:14px}
+.full #sheet{display:block}.full #bar{top:8px;right:calc(10px + var(--sr))}.full #zoom{right:calc(10px + var(--sr));bottom:10px}.full #play{left:calc(10px + var(--sl));bottom:10px}
+.full #side{position:absolute;right:0;top:0;bottom:0;width:calc(330px + var(--sr));padding-right:var(--sr);z-index:7;border-radius:18px 0 0 18px;overflow:hidden;visibility:hidden;transform:translateX(100%);transition:transform .22s,visibility .22s;box-shadow:-4px 0 22px #6b3f1e47}.drawer.full #side{visibility:visible;transform:none}
+.full #tabs{position:static}.full #tabs button{min-height:44px;font-size:14px}.full #panel{overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 28px;margin:0}
+.drawer.full #bar{right:calc(340px + var(--sr))}.drawer.full #zoom{right:calc(340px + var(--sr))}.drawer.full header{max-width:calc(100% - 612px - var(--sl) - var(--sr))}
+.full #tip{position:absolute;left:calc(10px + var(--sl));right:auto;top:66px;bottom:auto;width:300px;max-height:calc(100% - 76px);border-radius:16px;padding-bottom:16px;box-shadow:0 2px 0 #d9bd8f,0 8px 22px #6b3f1e47;z-index:8}.full.open #panel{padding-bottom:28px}
+@media(prefers-reduced-motion:reduce){.full #side{transition:none}}
 /* 海报 */
 #cap{display:none}
-.poster #app{display:block;padding:0}.poster header,.poster #side,.poster #zoom,.poster #play,.poster #tip{display:none!important}.poster #map{height:100vh;border-radius:0}
+.poster #app{display:block;padding:0}.poster header,.poster #side,.poster #zoom,.poster #bar,.poster #play,.poster #tip{display:none!important}.poster #map{height:100vh;border-radius:0}
 .poster .lm{font-size:22px}.poster .lm.on{font-size:24px}.poster .lm.lo{font-size:19px}.poster .area{font-size:26px}
 .poster #cap{display:block;position:absolute;inset:0;pointer-events:none}
 #cap .t{position:absolute;left:56px;top:34px}#cap .t h2{font-size:64px;line-height:1.1;color:#fff;margin:0;text-shadow:0 3px 0 #2b7685}#cap .t p{font-size:25px;color:#113f49;font-weight:700}
@@ -104,9 +127,10 @@ a{color:#0f5fae}.src li{padding:5px 0;font-size:14.5px}
 @media(max-width:559px){#zoom button:not(:last-child){display:none}}
 </style></head>
 <body><div id="app">
-<header><div><h1>青甘小环线方案A</h1><p>2027 年 1 月 11 日至 15 日，三个人，两位驾驶员</p></div><nav id="days" aria-label="选择看哪一天"></nav></header>
+<header><div><h1>青甘小环线<span id="pn">方案A</span></h1><p id="ps"></p></div><nav id="days" aria-label="选择看哪一天"></nav></header>
 <section id="map" aria-label="青甘小环线三维沙盘"><canvas id="gl"></canvas><div id="lab"></div><div id="cap"></div>
 <div id="tip" hidden></div><button id="play"><span><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></span><b>开车走一遍</b></button>
+<div id="bar"><button id="plan" data-list></button><button id="sheet">行程</button><button id="full" aria-label="横屏全屏看沙盘">横屏看</button></div>
 <div id="zoom"><button aria-label="放大">+</button><button aria-label="缩小">−</button><button>复位</button></div><div id="load">正在堆沙盘</div></section>
 <aside id="side"><div id="tabs" role="tablist"></div><div id="panel" role="tabpanel" tabindex="-1"></div></aside>
 </div>
