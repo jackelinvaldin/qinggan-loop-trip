@@ -1,0 +1,40 @@
+# 青甘小环线方案A
+
+2027 年 1 月 11 日至 15 日，三个人、两位驾驶员，合肥往返西宁的冬季自驾行程。一张可以拖动、缩放的卡通三维沙盘，加上逐日行程、预算、注意事项和准备清单。
+
+![沙盘](青甘小环线沙盘_方案A.jpg)
+
+## 怎么看
+
+下载 `index.html`，用浏览器打开就行，不用联网。
+
+- 点日期看当天路线；点景点看时间、海拔、门票；点道路看路名、里程、路况。
+- 沙盘上的山画高了，地标位置是示意，不能当导航用。
+- 路况抄自青海省交通运输厅 2026 年 12 月 29 日的公告，不会自动更新，出发当天要再查。
+
+## 改内容
+
+| 文件 | 内容 |
+|---|---|
+| `src/data.js` | 行程、地标、预算、注意事项 |
+| `src/detail.js` | 道路路况、景点详情 |
+| `src/scene.js` | 三维沙盘、缩放 |
+| `src/ui.js`、`src/page.html` | 面板、标注、样式 |
+| `src/models.js` | 地标模型 |
+| `src/geo.json` | 地形、贴图、路线坐标 |
+
+改完重新生成 `index.html`（要装 Python 的 `fonttools` 和 `brotli`，以及 npm 包 `@fontsource-variable/chiron-goround-tc`）：
+
+```
+npm install --no-save @fontsource-variable/chiron-goround-tc
+python build.py src/geo.json src/vendor.js node_modules/@fontsource-variable/chiron-goround-tc
+```
+
+`tools/` 里是下载地形和路线、生成 `geo.json`、打包 three.js 用的脚本，平时用不到。
+
+## 用到的数据和软件
+
+- 路线：OSRM，地图数据 © OpenStreetMap 贡献者（ODbL）
+- 地形：AWS Terrain Tiles（Mapzen terrarium）
+- three.js（MIT）
+- Chiron GoRound 字体（SIL Open Font License 1.1）

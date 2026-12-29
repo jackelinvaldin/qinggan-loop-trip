@@ -1,0 +1,160 @@
+// 页面：标注、面板、按钮
+{
+  const $ = s => document.querySelector(s), money = n => '¥' + n.toLocaleString('en-US');
+  const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('qg-' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('qg-' + k, JSON.stringify(v)) } catch { } } };
+  let day = -1, tab = 'trip', fl = store.get('fl', 'a'), done = store.get('done', {}), playing = false;
+  if (!FL[fl]) fl = 'a';
+  const map = $('#map'), lab = $('#lab'), panel = $('#panel'), byId = Object.fromEntries(LM.map(l => [l[0], l]));
+  const total = () => FL[fl].p + COST.reduce((a, c) => a + c[1], 0);
+  const stops = i => i === 4 ? [...DAYS[4].st, FL[fl].s] : DAYS[i].st;
+  const xy = id => PT[id] ? PT[id] : [byId[id][2], byId[id][3], byId[id][1]];
+
+  $('#days').innerHTML = `<button data-d="-1">小环线<small>五天全程</small></button>` + DAYS.map((D, i) => `<button data-d="${i}" style="--c:${D.c}">${D.d} 日<small>${D.wk}</small></button>`).join('');
+  const TABS = [['trip', '行程'], ['cost', '预算'], ['note', '注意'], ['todo', '准备'], ['mark', '地标']];
+  $('#tabs').innerHTML = TABS.map(([k, n]) => `<button role="tab" data-t="${k}">${n}</button>`).join('');
+
+  const seg = () => `<div class="seg" role="group" aria-label="返程航班">${Object.entries(FL).map(([k, f]) => `<button data-f="${k}" aria-pressed="${k === fl}">${f.n}</button>`).join('')}</div>`;
+  const hm = m => m < 60 ? m + ' 分钟' : Math.floor(m / 60) + ' 小时' + (m % 60 ? ' ' + m % 60 + ' 分' : '');
+  const rdBtn = r => `<li class="rd"><button data-r="${r.id}"><i class="ref">${r.ref}</i><span>${r.a}到${r.b}<small>${r.km} 公里，约 ${hm(r.min)}</small></span><em class="lv${r.lv}">${ROAD_LV[r.lv]}</em></button></li>`;
+  const PAN = {
+    trip() {
+      if (day < 0) return `<h2>五天四晚，顺时针绕一圈回西宁</h2><p class="mut">点一天，看当天路线和钟点。甲、乙是两位驾驶员的换手安排。</p><div style="margin-top:8px">${DAYS.map((D, i) => `<button class="day" data-d="${i}" style="--dc:${D.c}"><div><h3><strong>${D.d} 日</strong> ${D.title}</h3></div><p class="mut">${D.km} 公里，开车${D.drv}，${i < 4 ? '住' + D.sleep : '还车后飞合肥'}</p></button>`).join('')}</div>
+        <div class="sum"><p>每人大约，含税机票</p><b>${money(total() + SPARE)}</b><p>其中 ${SPARE} 元是机动钱。全程约 1,100 公里，按 1,200 公里算油费。</p></div>`;
+      const D = DAYS[day];
+      return `<div style="--dc:${D.c}"><h2>${D.d} 日 ${D.title}</h2><p class="facts"><span><b>${D.km}</b> 公里</span><span>开车<b>${D.drv.replace('约', '')}</b></span>${D.alt ? `<span>住<b>${D.sleep}</b>，海拔 ${D.alt}</span>` : ''}<span>${D.sun}</span></p>${day === 4 ? seg() : ''}<p class="mut">点地点或道路看详情。</p><ol class="tl">${stops(day).map((s, i) => `${ROADS.filter(r => r.day === day && r.at === i).map(rdBtn).join('')}<li><time>${s[1]}</time><div role="button" tabindex="0" data-p="${s[0]}" data-i="${i}"><h3>${s[2]}${s[4] ? `<span class="drv ${s[4] === '乙' ? 'y' : ''}">${s[4]}开到这里</span>` : ''}</h3><p>${s[3]}</p></div></li>`).join('')}</ol><div class="warn"><b>${day === 4 ? '底线' : '走不通怎么办'}</b><p>${D.b}</p></div></div>`;
+    },
+    cost() {
+      const mx = FL.a.p; return `<h2>预算明细</h2><p class="mut">按三人平摊。先选返程航班，票价会跟着变。</p>${seg()}<ul class="cost">${COST.map(([n, v, d], i) => { v = i ? v : FL[fl].p; return `<li><div><span>${n}</span><span>${money(v)}</span></div><div class="bar"><i style="width:${v / mx * 100}%"></i></div><p class="mut">${d}</p></li>` }).join('')}<li class="x"><div><span>机动钱</span><span>${money(SPARE)}</span></div><div class="bar"><i style="width:${SPARE / mx * 100}%"></i></div><p class="mut">改线、多住一晚、买药</p></li></ul>
+        <div class="sum"><p>每人合计</p><b>${money(total() + SPARE)}</b><p>三人一共 ${money((total() + SPARE) * 3)}</p></div>
+        <div class="warn"><b>机票这项要再核对</b><p>截图上这个组合的往返总价是 ${FL[fl].p - 400} 元，没写含不含税。参考方案的 1,320 元比 920 元正好多 400 元，像是机建和燃油费，所以这里也加上 400 元算。如果付款页显示 ${FL[fl].p - 400} 元就是全部，每人还能省 400 元。</p></div>
+        <p class="mut" style="margin-top:14px">没算进去：租车押金、保险不赔的部分、第二位驾驶员的加人费、合肥市区到新桥机场的车费。住宿、餐费、过路费是估算，还没有逐家询价。</p>`
+    },
+    note() { return `<h2>先记住三件事：白天开、早点睡、每天先问路</h2>${NOTE.map(([h, l]) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><ul class="note">${l.map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join('')}</ul></div>`).join('')}<div class="sec"><h2 style="font-size:19px">资料来源</h2><p class="mut">查于 2026 年 12 月 29 日，路况每天在变。沙盘上的山画高了，地标位置是示意，不能当导航用。</p><ul class="src">${SRC.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ul></div>` },
+    todo() { return `<h2>出发前要办的事</h2><p class="mut">打勾只存在你这台设备上。</p>${TODO.map(([h, l], i) => `<div class="sec todo"><h2 style="font-size:19px">${h}</h2>${l.map((t, j) => `<label><input type="checkbox" id="k${i}-${j}" ${done[i + '-' + j] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`).join('')}` },
+    mark() { const g = (h, p, f) => `<div class="sec"><h2 style="font-size:19px">${h}</h2><p class="mut">${p}</p><div class="marks">${LM.filter(f).map(l => { const D = DAYS.find(d => d.d === l[7]); return `<button data-m="${l[0]}" ${D ? `class="r" style="--dc:${D.c}"` : ''}>${l[1]}</button>` }).join('')}</div></div>`; return `<h2>沙盘上的 ${LM.length} 个地标</h2><p class="mut">点一个，沙盘会飞过去。</p>${g('会到或会路过', '颜色对应哪一天。', l => l[7])}${g('就在路线边上', '时间有多再去。', l => !l[7])}<div class="sec"><h2 style="font-size:19px">路线上的道路</h2><p class="mut">路况是 ${ROAD_DATE}官方公告，每天在变。</p>${DAYS.map((D, i) => `<h3 style="margin-top:14px;color:${D.c}">${D.d} 日</h3><ul class="tl">${ROADS.filter(r => r.day === i).map(rdBtn).join('')}</ul>`).join('')}</div>` },
+  };
+  const paint = top => { panel.innerHTML = PAN[tab](); if (top) panel.scrollTop = 0; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab)); document.querySelectorAll('#days button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === day)) };
+
+  let S; try { S = makeScene(map, $('#gl'), GEO) } catch (e) { $('#load').textContent = '这台设备打不开三维沙盘，行程在下面照常可看'; paint(); console.error(e) }
+
+  // 标注：每个地名在切换视图时按目标机位选好一边，之后只跟着模型走。
+  // 缩放和拖动时不换边；放不下就淡出，松出空间再淡入。
+  const E = (c, h, st = '') => { const e = document.createElement('button'); e.className = c; e.innerHTML = h; e.style.cssText = st; e.tabIndex = -1; lab.append(e); return e };
+  const poster = () => document.body.classList.contains('poster');
+  const item = (key, e, o) => ({ key, e, s: null, n: null, on: false, t: -1e9, ...o });
+  const lmsk = LM.map((l, i) => { const D = DAYS.find(d => d.d === l[7]); return item('m' + l[0], E('lm' + (D ? ' on' : ''), l[1], D ? `--dc:${D.c}` : ''), { i, id: l[0], pr: l[5] - (l[7] ? .5 : 0), click: () => spot(l[0]) }) }).sort((a, b) => a.pr - b.pr);
+  let st = [], rds = [], sel = null, quiet = 0, busy = 0, fresh = 1;
+  const size = it => it.w ? it : Object.assign(it, { w: it.e.offsetWidth, h: it.e.offsetHeight });
+  const drop = l => l.forEach(s => { s.e.remove(); s.o && s.o.remove(); s.ln && s.ln.remove() });
+  const buildStops = () => {
+    drop(st); drop(rds); st = []; rds = []; if (day < 0) return; const D = DAYS[day], seen = {};
+    stops(day).forEach((s, i) => { const [lo, la, n] = xy(s[0]); if (seen[s[0]]) return; seen[s[0]] = 1; const bed = i && s[0] === ['ckz', 'gc', 'ql', 'xn'][day], mk = c => { const o = document.createElement('div'); o.className = c; o.style.setProperty('--dc', D.c); lab.prepend(o); return o }, ln = mk('lead'), o = mk('dot'); st.push(item('s' + s[0], E('stop' + (bed ? ' bed' : ''), `<i>${s[1]}</i>${n}`, `--dc:${D.c}`), { id: s[0], o, ln, p: S.snap(day, S.P(lo, la), PT[s[0]] ? 9 : 3), click: () => spot(s[0], i) })) });
+    S.roads.forEach(w => { if (w.r.day === day) rds.push(item(w.r.id, E('ref', w.r.ref), { w3: w, click: () => road(w.r.id) })) });
+  };
+  const over = (a, b, m) => a[0] < b[0] + b[2] + m && a[0] + a[2] + m > b[0] && a[1] < b[1] + b[3] + m && a[1] + a[3] + m > b[1];
+  const area = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  const RF = [.5, .38, .62, .26, .74];
+  // 地标在屏幕上的位置: [中心x, 底y, 顶y, 半宽]
+  const geo = (it, proj) => { const a = S.mk[it.i], [x, y] = proj(a.cx, a.cy, a.cz), top = proj(a.cx, a.cy + 1.5 * a.sc, a.cz)[1], [xr] = proj(a.cx + 1.2 * a.sc, a.cy, a.cz); return it.g = [x, y, top, Math.abs(xr - x)] };
+  const cand = ([x, y, top, r], w, h, k) => { const my = (y + top) / 2 - h / 2, low = y + r * .5 + 1; return [[x - w / 2, low], [x - w / 2, top - h - 2], [x + r * .95, my], [x - r * .95 - w, my], [x + r * .5, low - 4], [x - r * .5 - w, low - 4], [x + r * .5, top - h + 4], [x - r * .5 - w, top - h + 4]][k] };
+  const KS = [0, 1, 2, 3, 4, 5, 6, 7], dotBox = s => [s.x - 8, s.y - 8, 16, 16];
+  const active = () => { const ids = new Set(st.map(s => s.id)); return [...st, ...lmsk.filter(l => !ids.has(l.id)), ...rds] };
+  // 选边：在目标机位下，按优先级一个个放
+  function choose() {
+    S.atDest(() => {
+      const { proj } = S, vw = map.clientWidth, vh = map.clientHeight, box = [], full = r => r[0] > 2 && r[1] > 2 && r[0] + r[2] < vw - 2 && r[1] + r[3] < vh - 2;
+      for (const s of st) { [s.x, s.y] = proj(s.p[0], S.Y(...s.p) + .07, s.p[1]); box.push(dotBox(s)) }
+      for (const s of st) {
+        const { w, h } = size(s), { x, y } = s, X = v => Math.min(Math.max(4, v), vw - w - 4), Z = v => Math.min(Math.max(4, v), vh - h - 4), c = [[x + 14, y - h / 2], [x - w - 14, y - h / 2]];
+        for (const g of [14, 44, 74]) for (const u of [x - w / 2, x + 4, x - w - 4]) c.push([u, y - h - g], [u, y + g]);
+        let best = 1e9, f; c.forEach(([a, b], i) => { const p = X(a), t = Z(b), r = [p - 2, t - 2, w + 4, h + 4]; let o = i + Math.abs(p - a) + Math.abs(t - b); for (const z of box) o += area(r, z) * 10; if (o < best) { best = o; f = [p, t] } });
+        s.n = [f[0] - x, f[1] - y]; box.push([...f, w, h]);
+      }
+      const ids = new Set(st.map(s => s.id)), body = lmsk.map(l => { const [x, y, top, r] = geo(l, proj); return [l, [x - r * .7, top, r * 1.4, y - top + 4]] });
+      for (const l of lmsk) {
+        if (ids.has(l.id)) continue; const { w, h } = size(l); let best = 1e9, bk = 0;
+        for (const k of KS) { const r = [...cand(l.g, w, h, k), w, h]; let o = k * .1 + (full(r) ? 0 : 30); for (const z of box) if (over(r, z, 2)) o += 90; for (const [m, z] of body) if (m !== l && over(r, z, 0)) o += 8; if (o < best) { best = o; bk = k } }
+        l.n = bk; if (best < 90) box.push([...cand(l.g, w, h, bk), w, h]);
+      }
+      for (const d of rds) { const { w, h } = size(d); let best = 1e9; RF.forEach((f, i) => { const v = d.w3.mid(f), [x, y] = proj(v.x, v.y, v.z), r = [x - w / 2, y - h / 2, w, h]; let o = i + (full(r) ? 0 : 30); for (const z of box) if (over(r, z, 3)) o += 90; if (o < best) { best = o; d.n = f; d.r0 = r } }); if (best < 90) box.push(d.r0) }
+    }); busy = 1; quiet = 0; fresh = 1;
+  }
+  const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1);
+  const FADE = 170;
+  function layout({ dirty, proj, vw, vh }) {
+    if (dirty) quiet = 0; else quiet++;
+    const rest = quiet === 10; if (!dirty && !busy && !rest) return;
+    const now = performance.now(), box = []; busy = 0;
+    const rectOf = (it, k) => { if (it.w3) { const v = it.w3.mid(k), [x, y] = proj(v.x, v.y, v.z); return [x - it.w / 2, y - it.h / 2, it.w, it.h] } if (it.p) return [it.x + k[0], it.y + k[1], it.w, it.h]; return [...cand(it.g, it.w, it.h, k), it.w, it.h] };
+    const inside = r => r[0] > 1 && r[1] > 1 && r[0] + r[2] < vw - 1 && r[1] + r[3] < vh - 1, away = r => r[0] > vw || r[1] > vh || r[0] + r[2] < 0 || r[1] + r[3] < 0;
+    const list = active(), use = new Set(list);
+    for (const s of st) { [s.x, s.y] = proj(s.p[0], S.Y(...s.p) + .07, s.p[1]); s.o.style.transform = `translate(${s.x}px,${s.y}px)`; box.push(dotBox(s)) }
+    for (const l of lmsk) if (!use.has(l) && l.on) { l.on = false; l.t = now; l.e.classList.remove('v') }
+    for (const it of list) {
+      size(it); if (it.i != null) geo(it, proj); if (it.n == null) continue;
+      if (!same(it.s, it.n)) { // 要换边：先淡出，看不见了再挪
+        if (it.on) { it.on = false; it.t = now; it.e.classList.remove('v'); if (it.ln) it.ln.classList.remove('v') }
+        if (it.s == null || now - it.t > FADE) it.s = it.n; else { busy = 1; const r = rectOf(it, it.s); it.e.style.transform = `translate(${r[0]}px,${r[1]}px)`; continue }
+      }
+      let r = rectOf(it, it.s); const mine = it.p ? box.filter(b => b[0] !== it.x - 8 || b[1] !== it.y - 8) : box, free = (r, m) => !mine.some(b => over(r, b, m));
+      let on = it.on ? free(r, -4) : free(r, 3) && (inside(r) || away(r)); // 画面外的先亮着，回来时直接滑进来
+      if (rest) { // 停下来后：被切掉的收起，藏着的换个放得下的位置
+        if (fresh && on && !inside(r) && !away(r) && it.id !== sel) on = false;
+        if (!on && !it.on && now - it.t > FADE) for (const k of it.w3 ? RF : it.p ? [] : KS) { const q = rectOf(it, k); if (inside(q) && free(q, 3)) { it.s = it.n = k; r = q; on = true; break } }
+      }
+      it.e.style.transform = `translate(${r[0]}px,${r[1]}px)`;
+      if (it.ln) { const cx = Math.min(Math.max(it.x, r[0] + 10), r[0] + it.w - 10) - it.x, cy = Math.min(Math.max(it.y, r[1]), r[1] + it.h) - it.y, d = Math.hypot(cx, cy); it.ln.style.transform = `translate(${it.x}px,${it.y}px) rotate(${Math.atan2(cy, cx)}rad) scaleX(${d})`; it.ln.classList.toggle('v', on && d > 24) }
+      if (on !== it.on) { it.on = on; it.t = now; it.e.classList.toggle('v', on) }
+      if (on) box.push(r);
+    }
+    if (rest) fresh = 0;
+  }
+
+  // 详情卡
+  const card = (c, h) => { const t = $('#tip'); t.style.setProperty('--dc', c); t.innerHTML = h + '<button class="x" data-x aria-label="关闭">×</button>'; t.hidden = false; t.scrollTop = 0; document.body.classList.add('open') };
+  const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+  const mark = id => { sel = id; for (const l of lmsk) l.e.classList.toggle('sel', l.id === id); for (const d of rds) d.e.classList.toggle('sel', d.key === id) };
+  const shut = () => { $('#tip').hidden = true; document.body.classList.remove('open'); mark(null); S && S.light(null) };
+  const spot = (id, i) => {
+    const l = byId[id], f = INFO[id] || {}, v = []; DAYS.forEach((D, d) => stops(d).forEach((s, j) => { if (s[0] === id) v.push([d, D, s, j]) }));
+    let me = v.find(a => a[0] === day && (i == null || a[3] === +i)) || v[0]; const D = me ? me[1] : l && DAYS.find(d => d.d === l[7]);
+    S && S.light(null); mark(id);
+    card(D ? D.c : '#75625a', `<h3>${l ? l[1] : PT[id][2]}</h3><em>${me ? v.map(a => `${a[1].d} 日 ${a[2][1]}`).join('，') : D ? `${D.d} 日路过，不专门停` : '这次不去'}</em><p>${l ? l[6] : f.p || ''}</p><dl>${row('安排', me && me[2][2])}${row('海拔', f.alt)}${row('开放', f.open)}${row('门票', f.fee)}${row('提醒', f.tip)}</dl>${me && me[0] !== day ? `<button class="go" data-d="${me[0]}">看 ${me[1].d} 日行程</button>` : ''}`);
+  };
+  const road = id => {
+    const r = ROADS.find(r => r.id === id), D = DAYS[r.day], n = ROADS.indexOf(r); if (S) S.light(id); mark(id);
+    card(D.c, `<h3><i class="ref">${r.ref}</i>${r.n}</h3><em>${D.d} 日，${r.a}到${r.b}</em><dl>${row('里程', `${r.km} 公里，不停车约 ${hm(r.min)}`)}${row('路况', `<b class="lv${r.lv}">${ROAD_LV[r.lv]}</b>${r.st}`)}${row('怎么开', r.tip)}</dl><p class="mut">路况是 ${ROAD_DATE}的官方公告，出发当天再查：<a href="https://jtyst.qinghai.gov.cn/" target="_blank" rel="noopener">省交通运输厅</a>，电话 12328。</p><div class="pn">${n ? `<button data-r="${ROADS[n - 1].id}">上一段</button>` : '<span></span>'}${n < ROADS.length - 1 ? `<button data-r="${ROADS[n + 1].id}">下一段</button>` : ''}</div>`);
+  };
+  const pads = () => S.setPad(poster() ? { l: 50, r: 50, t: 70, b: 190 } : { l: 6, r: 6, t: 6, b: 6 });
+  const setDay = (d, ms) => { day = d; shut(); if (S) { S.stop(); playing = false; playUI(); buildStops(); S.setCar(Math.max(0, d), d < 0 ? .52 : 0); S.view(d, ms); choose(); S.touch() } tab = 'trip'; paint(1) };
+  const playUI = () => { $('#play b').textContent = playing ? '停下' : '开车走一遍'; $('#play path').setAttribute('d', playing ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M4 2l10 6-10 6z') };
+  const run = (i, all) => { S.play(i, 9000, () => { }, () => { if (all && i < 4) run(i + 1, 1); else { playing = false; playUI() } }) };
+
+  const up = () => { if (innerWidth < 1050) scrollTo({ top: 0, behavior: 'smooth' }) };
+  const stopAt = e => { const p = e.target.closest('[data-p]'); if (!p) return; const id = p.dataset.p; spot(id, p.dataset.i); if (S) { const s = st.find(s => s.id === id); S.focus(id, 900, s && s.p); choose() } up(); return true };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.p && stopAt(e)) e.preventDefault() });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('button') && stopAt(e)) return;
+    const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
+    if (q.d) { setDay(+q.d); if (innerWidth < 1050 && b.classList.contains('day')) scrollTo({ top: 0, behavior: 'smooth' }) } else if (q.t) { tab = q.t; paint(1) } else if (q.f) { fl = q.f; store.set('fl', fl); if (S && day === 4) { shut(); buildStops(); choose(); S.touch() } paint() } else if (q.x != null) shut()
+    else if (q.r) { const r = ROADS.find(r => r.id === q.r); if (day >= 0 && r.day !== day) setDay(r.day); road(q.r); if (S) { S.focusRoad(q.r); choose() } up() } else if (q.m && S) { spot(q.m); S.focus(q.m); choose(); up() }
+  });
+  panel.addEventListener('change', e => { if (e.target.type === 'checkbox') { done[e.target.id.slice(1)] = e.target.checked; store.set('done', done) } });
+  paint();
+  if (S) {
+    const z = $('#zoom').children; z[0].onclick = () => S.zoom(.72); z[1].onclick = () => S.zoom(1.38); z[2].onclick = () => { shut(); S.view(day); choose() };
+    $('#play').onclick = () => { playing = !playing; if (playing) { run(Math.max(0, day), day < 0) } else S.stop(); playUI() };
+    // 拖拽控件会捕获指针，按钮要先拦下来；标注则允许从上面开始拖
+    for (const s of ['#zoom', '#play', '#tip']) $(s).addEventListener('pointerdown', e => e.stopPropagation());
+    // 点地图：先看点到的字，再看贴着的路，然后是模型，最后是附近的路
+    const at = e => { const l = document.elementFromPoint(e.clientX, e.clientY)?.closest('.lm,.stop,.ref'), it = l && active().find(a => a.e === l && a.on); if (it) return it.click; const b = map.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = S.pickRoad(x, y, e.pointerType === 'touch' ? 20 : 12); if (r && r.d < 6) return () => road(r.id); const id = S.pick(x, y); return id ? () => spot(id) : r && (() => road(r.id)) };
+    let dn, mv = 0; map.addEventListener('pointerdown', e => dn = [e.clientX, e.clientY]);
+    map.addEventListener('click', e => { if (e.target.closest('#zoom,#play,#tip') || !dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6) return; const f = at(e); if (f) { e.stopPropagation(); f() } });
+    map.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || e.timeStamp - mv < 60) return; mv = e.timeStamp; map.style.cursor = !e.target.closest('#zoom,#play,#tip') && at(e) ? 'pointer' : '' });
+    for (const n of ['wheel']) $('#tip').addEventListener(n, e => e.stopPropagation());
+    const ro = new ResizeObserver(() => { lmsk.concat(st, rds).forEach(i => i.w = 0); pads(); S.size(); S.view(day, 0); choose() }); ro.observe(map);
+    Promise.all([S.ready, document.fonts ? document.fonts.ready : 0]).then(() => { lmsk.forEach(i => i.w = 0); pads(); S.size(); S.setCar(0, .52); S.view(day, 0); choose(); S.start(layout); setTimeout(() => $('#load').classList.add('off'), 120) });
+    // 导出海报时用
+    window.posterMode = () => { document.body.classList.add('poster'); $('#cap').innerHTML = `<div class="t"><h2>青甘小环线沙盘</h2><p>方案A，2027 年 1 月 11–15 日，合肥往返西宁，三个人自驾</p></div><ol>${DAYS.map((D, i) => `<li style="--dc:${D.c}"><b><strong>${D.d} 日</strong> ${D.title}</b><p>${D.km} 公里，${i < 4 ? '住' + D.sleep : '15:00 或 23:20 起飞'}</p></li>`).join('')}</ol>`; lmsk.forEach(i => i.w = 0); pads(); S.size(); S.fat(1.9); S.view(-1, 0); choose() }; window.sandbox = S;
+  }
+}
