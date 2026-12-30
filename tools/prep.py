@@ -32,7 +32,7 @@ EL=[(99.09,36.70,2.3,1.25,'#cfeef2','#ffffff')]
 step=.16; NX,NY=round(W/step)+1,round(H/step)+1
 LO,LA=grid(NX,NY); h=samp(nd.gaussian_filter(D,.8),LO,LA)
 gx,gz=np.meshgrid(np.linspace(-W/2,W/2,NX),np.linspace(-H/2,H/2,NY))
-def hgt(m): return .0013*np.maximum(m-1900,0)+.0011*np.maximum(m-3700,0)
+def hgt(m): return .00094*np.maximum(m-1400,0)  # 细节见 height.py
 for m,hh in LK:
     k=samp(m,LO,LA)>.5; h=np.where(k,hh-60,h)
 yb=hgt(h)

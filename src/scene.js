@@ -52,7 +52,7 @@ function makeScene(wrap, canvas, GEO) {
     const pop = mergeGeometries([paint(new T.CylinderGeometry(.04, .06, .3, 5).translate(0, .15, 0), '#8a5a3a'), paint(new T.IcosahedronGeometry(.24, 1).scale(1, 1.5, 1).translate(0, .55, 0), '#8fb845')]);
     const inst = (g, l) => { const M = new T.InstancedMesh(g, mat, l.length), o = new T.Object3D(); l.forEach(([x, z, s], i) => { o.position.set(x, Y(x, z) - .02, z); o.scale.setScalar(s); o.rotation.y = i; o.updateMatrix(); M.setMatrixAt(i, o.matrix) }); M.castShadow = true; M.frustumCulled = false; scene.add(M) };
     const free = (x, z, r) => !roads.some(p => Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r), a = [], b = [];
-    for (let i = 0; i < 9000 && a.length < 760; i++) { const lo = 99 + rnd() * 3.5, la = 37.2 + rnd() * 1.4, [x, z] = P(lo, la), y = Y(x, z); if (y > .9 && y < 2.75 && Math.abs((la - 38.15) + (lo - 100.4) * .42) < .3 && free(x, z, 1)) a.push([x, z, 1 + rnd() * .8]) }
+    for (let i = 0; i < 9000 && a.length < 760; i++) { const lo = 99 + rnd() * 3.5, la = 37.2 + rnd() * 1.4, [x, z] = P(lo, la), y = Y(x, z); if (y > 1.17 && y < 2.52 && Math.abs((la - 38.15) + (lo - 100.4) * .42) < .3 && free(x, z, 1)) a.push([x, z, 1 + rnd() * .8]) }
     for (const [lo, la, n, r] of [[100.45, 38.92, 30, 3.2], [100.8, 38.75, 12, 2], [101.08, 38.8, 12, 1.7], [102.62, 37.95, 20, 2.2], [101.96, 36.83, 9, 1.4], [101.8, 36.68, 26, 2.6], [101.66, 37.0, 14, 1.8], [101.25, 36.72, 9, 1.4]]) for (let i = 0; i < n; i++) { const [x, z] = P(lo, la), t = rnd() * 6.283, q = Math.sqrt(rnd()) * r; b.push([x + Math.cos(t) * q * 1.4, z + Math.sin(t) * q, 1 + rnd() * .7]) }
     inst(pine, a); inst(pop, b);
   }
@@ -77,19 +77,39 @@ function makeScene(wrap, canvas, GEO) {
 
   // 路线
   const res = new T.Vector2(), lines = [];
-  const pathOf = keys => { const o = []; for (const k of keys) { const a = GEO.R[k] || GEO.X[k]; for (let i = 0; i < a.length; i++) { const [x, z] = a[i]; if (!i) { if (!o.length) o.push(new V3(x, Y(x, z) + .07, z)); continue } const [u, v] = a[i - 1], n = Math.max(1, Math.ceil(Math.hypot(x - u, z - v) / .18)); for (let j = 1; j <= n; j++) { const p = lerp(u, x, j / n), q = lerp(v, z, j / n); o.push(new V3(p, Y(p, q) + .07, q)) } } } const c = [0]; for (let i = 1; i < o.length; i++) c.push(c[i - 1] + o[i].distanceTo(o[i - 1])); return { p: o, c, len: c[c.length - 1] } };
-  const line = (r, c, w, o = {}) => { const g = new LineGeometry(); g.setPositions(r.p.flatMap(v => [v.x, v.y, v.z])); const m = new LineMaterial({ color: c, linewidth: w, transparent: true, depthTest: false, depthWrite: false, dashed: !!o.dash }); if (o.dash) { m.dashSize = o.dash[0]; m.gapSize = o.dash[1] } m.resolution.copy(res); const l = new Line2(g, m); if (o.dash) l.computeLineDistances(); l.renderOrder = o.z || 1; l.frustumCulled = false; scene.add(l); const q = { l, m, w, ...o }; lines.push(q); return q };
+  // 路面跟着地形起伏，稍微抹平小坎；海拔越高，路基垫得越高，一眼能看出哪里在上、哪里在下
+  const lift = y => .1 + .95 * ss(.95, 2.45, y);
+  const pathOf = keys => {
+    const o = [], ks = []; for (const k of keys) { const a = GEO.R[k] || GEO.X[k], n0 = Math.max(0, o.length - 1); for (let i = 0; i < a.length; i++) { const [x, z] = a[i]; if (!i) { if (!o.length) o.push([x, z]); continue } const [u, v] = a[i - 1], n = Math.max(1, Math.ceil(Math.hypot(x - u, z - v) / .18)); for (let j = 1; j <= n; j++) o.push([lerp(u, x, j / n), lerp(v, z, j / n)]) } ks.push([k, n0, o.length - 1]) }
+    const h = o.map(([x, z]) => Y(x, z)), K = 5, p = o.map(([x, z], i) => { let t = 0, w = 0; for (let j = -K; j <= K; j++) { const q = h[i + j]; if (q != null) { const g = K + 1 - Math.abs(j); t += q * g; w += g } } const y = Math.max(t / w, h[i]); return new V3(x, y + lift(y), z) });
+    const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)); return { p, c, h, ks, len: c[c.length - 1] };
+  };
+  const cut = (r, a, b) => { const o = [at(r, a / r.len)]; r.p.forEach((v, i) => { if (r.c[i] > a && r.c[i] < b) o.push(v) }); o.push(at(r, b / r.len)); return { p: o } };
+  // 一条路线里哪几截在高速上 [起, 止, 入口, 出口]，单位是沙盘长度
+  const hwOf = r => { const o = []; for (const [k, i, j] of r.ks) for (const [f, g, n, m] of GEO.HW[k] || []) { const a = lerp(r.c[i], r.c[j], f), b = lerp(r.c[i], r.c[j], g), e = o[o.length - 1]; if (e && a - e[1] < 2.2) { e[1] = b; e[3] = m } else o.push([a, b, n, m]) } return o };
+  // 路线会被前面的大山挡住，但不被脚下的小坡切断：算深度时往镜头挪近一点
+  const NEAR = 'gl_Position = clip; { float w0 = clip.w, w1 = max( .5, w0 - .5 ); gl_Position.z = ( - projectionMatrix[ 2 ][ 2 ] * w1 + projectionMatrix[ 3 ][ 2 ] ) / w1 * w0; }', WHITE = new T.Color('#fff');
+  const line = (r, c, w, o = {}) => { const g = new LineGeometry(); g.setPositions(r.p.flatMap(v => [v.x, v.y, v.z])); if (o.tone) { const k = new T.Color(c), q = new T.Color(); g.setColors(r.p.flatMap(v => { const t = ss(1, 2.9, v.y); q.copy(k).multiplyScalar(lerp(.68, 1, t)).lerp(WHITE, .1 * t * t); return [q.r, q.g, q.b] })) }
+    const m = new LineMaterial({ color: o.tone ? '#fff' : c, vertexColors: !!o.tone, linewidth: w, transparent: true, depthTest: !!o.deep, depthWrite: false, dashed: !!o.dash }); if (o.deep) m.vertexShader = m.vertexShader.replace('gl_Position = clip;', NEAR); if (o.dash) { m.dashSize = o.dash[0]; m.gapSize = o.dash[1] } m.resolution.copy(res); const l = new Line2(g, m); if (o.dash) l.computeLineDistances(); l.renderOrder = o.z || 1; l.frustumCulled = false; scene.add(l); const q = { l, m, w, ...o }; lines.push(q); return q };
   const kill = q => { lines.splice(lines.indexOf(q), 1); scene.remove(q.l); q.l.geometry.dispose(); q.m.dispose() };
+  // 路基：从路面垂到地面的一道矮墙
+  let walls = []; const wall = (r, c, i) => { const v = [], ix = [], n = r.p.length, d = new V3(); for (let k = 0; k < n; k++) { const a = r.p[Math.max(0, k - 1)], b = r.p[Math.min(n - 1, k + 1)], p = r.p[k]; d.set(b.z - a.z, 0, a.x - b.x).normalize().multiplyScalar(.13); const g = r.h[k] - .08; v.push(p.x + d.x, p.y - .015, p.z + d.z, p.x + d.x, g, p.z + d.z, p.x - d.x, p.y - .015, p.z - d.z, p.x - d.x, g, p.z - d.z); if (k) { const q = k * 4, o = q - 4; ix.push(o, o + 1, q, q, o + 1, q + 1, o + 2, q + 2, o + 3, q + 2, q + 3, o + 3, o, q, o + 2, q, q + 2, o + 2) } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); const G = g.toNonIndexed(); G.computeVertexNormals(); g.dispose(); const m = new T.Mesh(G, new T.MeshStandardMaterial({ color: new T.Color(c).multiplyScalar(.62), roughness: .9, side: 2 })); m.castShadow = true; m.frustumCulled = false; m.userData.day = i; scene.add(m); walls.push(m) };
   let RT = [], fatK = 1; const RT0 = DAYS.map(D => pathOf(D.r)), RDS = [];
   // 换方案：改过的那天画新路线，方案A 的原路线留成灰虚线
+  // 普通公路：细，白边，白色虚线。高速：宽，深绿边，中间一条白色实线
+  const ROAD = c => [['#ffffff', 9, 4], [c, 5.6, 5, { tone: 1 }], ['#ffffff', 1.6, 6, { dash: [.6, 1.6], flow: 1 }]], MOTOR = c => [['#07603a', 16.5, 4], ['#ffffff', 12.5, 5], [c, 9.5, 6, { tone: 1 }], ['#ffffff', 1.8, 7]];
   const setPlan = days => {
-    lines.filter(q => q.day != null).forEach(kill);
-    RT = days.map((D, i) => D.r.length ? pathOf(D.r) : { p: [], c: [0], len: 0 });
+    lines.filter(q => q.day != null).forEach(kill); for (const m of walls) { scene.remove(m); m.geometry.dispose(); m.material.dispose() } walls = [];
+    RT = days.map((D, i) => D.r.length ? pathOf(D.r) : { p: [], c: [0], h: [], ks: [], len: 0 });
     days.forEach((D, i) => {
-      if (D.chg && D.r.join() !== DAYS[i].r.join()) line(RT0[i], '#4f4541', 4.2 * fatK, { day: i, z: 3, dash: [.8, .6], old: 1 });
-      const r = RT[i]; if (!r.p.length) return; line(r, '#ffffff', 10.5 * fatK, { day: i, z: 4 }); line(r, D.c, 6.5 * fatK, { day: i, z: 5 }); line(r, '#ffffff', 2 * fatK, { day: i, z: 6, dash: [.7, 2.4], flow: 1 });
+      if (D.chg && RT0[i].p.length && D.r.join() !== DAYS[i].r.join()) line(RT0[i], '#4f4541', 4.2 * fatK, { day: i, z: 3, dash: [.8, .6], old: 1 });
+      const r = RT[i]; if (!r.p.length) return; wall(r, D.c, i);
+      line(r, D.c, 5 * fatK, { day: i, z: 3, dim: .4 }); // 被山挡住的地方，透出淡淡一条
+      const hw = r.hw = hwOf(r); let a = 0; const put = (a, b, L) => { if (b - a > .05) { const q = cut(r, a, b); for (const [c, w, z, o] of L) line(q, c, w * fatK, { day: i, z, deep: 1, ...o }) } };
+      for (const [f, g] of [...hw, [r.len, r.len]]) { put(a, f, ROAD(D.c)); put(f, g, MOTOR(D.c)); a = g }
     });
-    RDS.length = 0; for (const D of days) for (const r of D.roads) RDS.push(mkRoad(r)); dirty = 1;
+    RDS.length = 0; for (const D of days) for (const r of D.roads) RDS.push(mkRoad(r)); dirty = 1; shadowN = 3;
   };
   const at = (r, f) => { const d = clamp(f, 0, 1) * r.len; let lo = 0, hi = r.c.length - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; r.c[k] <= d ? lo = k : hi = k } return r.p[lo].clone().lerp(r.p[hi], (d - r.c[lo]) / (r.c[hi] - r.c[lo] || 1)) };
 
@@ -101,22 +121,23 @@ function makeScene(wrap, canvas, GEO) {
     add(new RB(.5, .2, .42, 3, .06), '#e2703a', -.25, 1.14, 0); for (const x of [-.55, .55]) for (const z of [-.4, .4]) add(new T.CylinderGeometry(.2, .2, .14, 18).rotateX(Math.PI / 2), '#2f2b30', x, .22, z); car.children[0].renderOrder = 19; car.children[0].onBeforeRender = r => r.clearDepth(); scene.add(car) }
   const plane = new T.Group(); { const add = (g, c, x, y, z) => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: .5 })); m.position.set(x, y, z); m.castShadow = true; plane.add(m) }; add(new T.CapsuleGeometry(.3, 2, 6, 14).rotateZ(Math.PI / 2), '#ffffff', 0, 0, 0); add(new RB(.65, .08, 3, 2, .03), '#e6edf3', 0, -.05, 0); add(new RB(.4, .75, .08, 2, .03), '#d92b3a', 1.15, .4, 0); add(new RB(.35, .06, 1.1, 2, .02), '#e6edf3', 1.15, .1, 0); plane.traverse(o => { o.castShadow = false }); scene.add(plane) }
   const air = P(102.0415, 36.5275), arc = f => { const x = lerp(W / 2 + 9, air[0], f), z = lerp(air[1] - 9, air[1], f); return new V3(x, lerp(13, Y(...air) + .5, f * f), z) };
-  { const p = []; for (let i = 0; i <= 40; i++) p.push(arc(i / 40)); const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + p[i].distanceTo(p[i - 1])); line({ p, c, len: c[40] }, '#ffffff', 3, { z: 7, dash: [1.1, .9] }) }
+  { const p = []; for (let i = 0; i <= 40; i++) p.push(arc(i / 40)); const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + p[i].distanceTo(p[i - 1])); line({ p, c, len: c[40] }, '#ffffff', 3, { z: 7, dash: [1.1, .9], deep: 1 }) }
 
   // 视角
   let day = -1, dirty = 1, pad = { l: 0, r: 0, t: 0, b: 0 }, dest = null;
   const dirV = new V3(), fit = (box, pol) => { // 让 box 四角都进画面
     const c = new V3((box[0] + box[2]) / 2, 0, (box[1] + box[3]) / 2); c.y = Y(c.x, c.z) * .4; dirV.set(0, Math.cos(pol), Math.sin(pol));
-    const t = Math.tan(cam.fov * Math.PI / 360), w = Math.max(80, vw - pad.l - pad.r), h = Math.max(80, vh - pad.t - pad.b); let d = 10;
-    for (; d < 400; d += 1) { let ok = true; for (const x of [box[0], box[2]]) for (const z of [box[1], box[3]]) { const px = x - c.x, pz = z - c.z, dep = d - (pz * dirV.z), sy = -pz * dirV.y; if (Math.abs(px) / dep > t * w / vh || Math.abs(sy) / dep > t * h / vh) ok = false } if (ok) break }
-    if (box[2] < W / 2 + .5) { const zb = c.z + d * (Math.sin(pol) - Math.cos(pol) * Math.tan(pol - cam.fov * Math.PI / 360)) - H / 2; if (zb > 0) c.z -= Math.min(zb, 5) }
+    const t = Math.tan(cam.fov * Math.PI / 360), w = Math.max(80, vw - pad.l - pad.r), h = Math.max(80, vh - pad.t - pad.b); let d = 10, lo = 0, hi = 0;
+    for (; d < 400; d += 1) { let ok = true; lo = 9; hi = -9; for (const x of [box[0], box[2]]) for (const z of [box[1], box[3]]) { const px = x - c.x, pz = z - c.z, dep = d - (pz * dirV.z), sy = -pz * dirV.y / dep; lo = Math.min(lo, sy); hi = Math.max(hi, sy); if (Math.abs(px) / dep > t * w / vh) ok = false } if (ok && (hi - lo) / 2 <= t * h / vh) break }
+    c.z -= (hi + lo) / 2 * d / dirV.y; // 近大远小，上下留白对齐
+    if (box[2] < W / 2 + .5) { const zb = c.z + d * (Math.sin(pol) - Math.cos(pol) * Math.tan(pol - cam.fov * Math.PI / 360)) - H / 2; if (zb > 0) c.z -= Math.min(zb, 9) }
     const k = 2 * d * t / vh; c.x += (pad.r - pad.l) / 2 * k; c.z += (pad.b - pad.t) / 2 * k; return { c, d, pol };
   };
   const go = (v, ms = 900) => { const to = v.c.clone().add(new V3(0, Math.cos(v.pol), Math.sin(v.pol)).multiplyScalar(v.d)); zg = null; dest = { c: v.c.clone(), to: to.clone() }; if (!ms) { ctl.target.copy(v.c); cam.position.copy(to); ctl.update(); tw = null; dirty = 1; return } tw = { a: cam.position.clone(), b: to, c: ctl.target.clone(), d: v.c, t: 0, ms } };
-  const boxOf = i => { if (i === -1 || !RT[i].p.length) return [-W / 2 - .6, -H / 2 - 2.6, W / 2 + .6, H / 2 + 2.6]; let b = [99, 99, -99, -99]; for (const p of RT[i].p) b = [Math.min(b[0], p.x), Math.min(b[1], p.z), Math.max(b[2], p.x), Math.max(b[3], p.z)]; const m = 5; return [b[0] - m, b[1] - m, b[2] + m, b[3] + m] };
-  const view = (i, ms) => { day = i; for (const q of lines) { if (q.day != null) { const on = i < 0 || q.day === i; q.m.opacity = (on ? 1 : .28) * (q.old ? .85 : 1); q.l.renderOrder = q.z + (on && i >= 0 ? 10 : 0) } } go(fit(boxOf(i), i === -1 || !RT[i].p.length ? .5 : .62), ms) };
+  const boxOf = i => { if (i === -1 || !RT[i].p.length) return [-W / 2 - .6, -H / 2 - 2.6, W / 2 + .6, H / 2 + 2.6]; let b = [99, 99, -99, -99]; for (const p of RT[i].p) b = [Math.min(b[0], p.x), Math.min(b[1], p.z), Math.max(b[2], p.x), Math.max(b[3], p.z)]; const m = 5, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, hx = Math.max(11, (b[2] - b[0]) / 2 + m), hz = Math.max(8, (b[3] - b[1]) / 2 + m); return [cx - hx, cz - hz, cx + hx, cz + hz] };
+  const view = (i, ms) => { day = i; for (const q of lines) { if (q.day != null) { const on = i < 0 || q.day === i; q.m.opacity = (on ? 1 : .28) * (q.old ? .85 : q.dim || 1); q.l.renderOrder = q.z + (on && i >= 0 ? 10 : 0) } } for (const m of walls) m.visible = i < 0 || m.userData.day === i; shadowN = 3; go(fit(boxOf(i), i === -1 || !RT[i].p.length ? .62 : .78), ms) };
   const focus = (id, ms = 900, p) => { const m = mk.find(m => m.id === id), a = m ? { x: m.X, z: m.Z } : { x: p[0], z: p[1] }; go(fit([a.x - 14, a.z - 11, a.x + 14, a.z + 11], .72), ms) };
-  const size = () => { vw = wrap.clientWidth; vh = wrap.clientHeight; if (!vw || !vh) return; const dpr = Math.min(2, devicePixelRatio || 1); R.setPixelRatio(dpr); R.setSize(vw, vh, false); cam.aspect = vw / vh; cam.updateProjectionMatrix(); res.set(vw, vh); for (const q of lines) q.m.resolution.copy(res); D0 = fit(boxOf(-1), .5).d; ctl.minDistance = 22; ctl.maxDistance = Math.max(60, D0 * 1.3); dirty = 1 };
+  const size = () => { vw = wrap.clientWidth; vh = wrap.clientHeight; if (!vw || !vh) return; const dpr = Math.min(2, devicePixelRatio || 1); R.setPixelRatio(dpr); R.setSize(vw, vh, false); cam.aspect = vw / vh; cam.updateProjectionMatrix(); res.set(vw, vh); for (const q of lines) q.m.resolution.copy(res); D0 = fit(boxOf(-1), .62).d; ctl.minDistance = 22; ctl.maxDistance = Math.max(60, D0 * 1.3); dirty = 1 };
   // 借目标机位算一次投影，用来提前定好地名放哪边
   const atDest = fn => { const p = cam.position.clone(), k = cam.quaternion.clone(); if (dest) { cam.position.copy(dest.to); cam.lookAt(dest.c); cam.updateMatrixWorld() } fn(); cam.position.copy(p); cam.quaternion.copy(k); cam.updateMatrixWorld() };
 
@@ -149,7 +170,9 @@ function makeScene(wrap, canvas, GEO) {
   const pickRoad = (x, y, far) => { let b = far, o = null; for (const w of RDS) { if (day >= 0 && w.r.day !== day) continue; let a = null; for (const v of w.q) { const [u, t] = proj(v.x, v.y, v.z); if (a) { const dx = u - a[0], dy = t - a[1], f = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(a[0] + dx * f - x, a[1] + dy * f - y); if (d < b || (d === b && o)) { b = d; o = w.r.id } } a = [u, t] } } return o && { id: o, d: b } };
   const focusRoad = (id, ms) => { const w = RDS.find(w => w.r.id === id); let b = [99, 99, -99, -99]; for (const p of w.q) b = [Math.min(b[0], p.x), Math.min(b[1], p.z), Math.max(b[2], p.x), Math.max(b[3], p.z)]; const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, hx = Math.max(12, (b[2] - b[0]) / 2 + 5), hz = Math.max(9, (b[3] - b[1]) / 2 + 5); go(fit([cx - hx, cz - hz, cx + hx, cz + hz], .66), ms) };
   let hl = null; const light = id => { if (hl) { kill(hl); hl = null } const w = id && RDS.find(w => w.r.id === id); if (w) { hl = line(w.path, '#ffcf3a', 19, { z: day >= 0 ? 13 : 3 }) } dirty = 1 };
-  const snap = (i, [x, z], far) => { let b = far, o = [x, z]; for (const p of RT[i].p) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; o = [p.x, p.z] } } return o };
+  const snap = (i, [x, z], far) => { let b = far, o = [x, z, Y(x, z) + .1]; for (const p of RT[i].p) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; o = [p.x, p.z, p.y] } } return o };
+  // 上下高速的位置
+  const ramps = i => (RT[i].hw || []).flatMap(([a, b, n, m]) => [[a, 1, n], [b, 0, m]].map(([d, on, n]) => { const v = at(RT[i], d / RT[i].len); return { on, n, p: [v.x, v.z, v.y] } }));
   setPlan(planA().days); setCar(0, 0);
-  return { setPlan, empty: i => !RT[i].p.length, fat: k => { fatK = k; for (const l of lines) l.m.linewidth = (l.w *= k) }, snap, size, view, focus, pick, proj, P, Y, mk, ready, start: f => { cb = f; requestAnimationFrame(frame) }, zoom: k => zoomBy(k), atDest, roads: RDS, pickRoad, focusRoad, light, setPad: p => { pad = p }, play: (i, ms, tick, end) => { play = { i, ms, t: 0, tick, end } }, stop: () => { play = null }, setCar, renderer: R, ctl, touch: () => { dirty = 1 } };
+  return { setPlan, ramps, empty: i => !RT[i].p.length, fat: k => { fatK = k; for (const l of lines) l.m.linewidth = (l.w *= k) }, snap, size, view, focus, pick, proj, P, Y, mk, ready, start: f => { cb = f; requestAnimationFrame(frame) }, zoom: k => zoomBy(k), atDest, roads: RDS, pickRoad, focusRoad, light, setPad: p => { pad = p }, play: (i, ms, tick, end) => { play = { i, ms, t: 0, tick, end } }, stop: () => { play = null }, setCar, renderer: R, ctl, touch: () => { dirty = 1 } };
 }
