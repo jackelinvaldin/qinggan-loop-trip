@@ -1,4 +1,4 @@
-# 重算 geo.json 里的地形高度（HB）。全图同一个比例：高度约为水平方向的 4 倍，哪里高哪里低和真实一致
+# 重算 geo.json 里的地形高度（HB）。全图同一条曲线：3,400 米以下约为水平方向的 5.5 倍，再往上越来越陡，雪山更突出；高低顺序和真实一致
 # python tools/height.py <geo.json> <瓦片文件夹> <输出 geo.json>
 import json, sys, os, math, base64, zlib, numpy as np
 from PIL import Image
@@ -14,8 +14,8 @@ LO = L[0, 0] + (gx - L[0, 1]) * k; LA = G['LA0'] - (G['LA0'] - G['LA1']) * (gz +
 samp = lambda A, lo, la: nd.map_coordinates(A, px(lo, la)[::-1], order=1, mode='nearest')
 def lake(lo, la, tol):
     X, Y = px(lo, np.array(la)); i, j = int(Y), int(X); h = np.median(D[i - 3:i + 4, j - 3:j + 4]); m = nd.binary_opening(np.abs(D - h) < tol, iterations=2); l, _ = nd.label(m); return nd.binary_fill_holes(l == l[i, j]).astype(float), h
-hgt = lambda m: .00094 * np.maximum(m - 1400, 0)
-h = samp(nd.gaussian_filter(D, .6), LO, LA); m, hh = lake(100.2, 36.9, 2.5); h = np.where(samp(m, LO, LA) > .5, hh - 35, h); y = hgt(h)
+low = lambda m: .0012 * np.maximum(m - 1400, 0); high = lambda m: 2.9 * (np.maximum(m - 3400, 0) / 1000) ** 1.25; hgt = lambda m: low(m) + high(m)  # 雪山另外拔高
+h = samp(nd.gaussian_filter(D, .6), LO, LA); m, hh = lake(100.2, 36.9, 2.5); h = np.where(samp(m, LO, LA) > .5, hh - 35, h); y = low(h) + .35 * high(h) + .65 * high(samp(nd.gaussian_filter(D, 3.2), LO, LA) + 60) * (h > hh)  # 拔高的部分抹圆，山体厚实，不是一根根尖刺
 xy = lambda lo, la: ((lo - L[0, 0]) / k + L[0, 1], (G['LA0'] - la) / (G['LA0'] - G['LA1']) * H - H / 2)
 cx, cz = xy(99.09, 36.70); r = np.hypot((gx - cx) / 2.3, (gz - cz) / 1.25); lv = hgt(samp(D, np.array([[99.09]]), np.array([[36.70]])))[0, 0]; w = np.clip((1.5 - r) / .5, 0, 1); y = y * (1 - w) + (lv - .02) * w  # 茶卡盐湖
 e = np.minimum(np.minimum(gx + W / 2, W / 2 - gx), np.minimum(gz + H / 2, H / 2 - gz)); w = np.clip(e / 2.2, 0, 1) ** .7; y = y * w + .9 * (1 - w) + .25

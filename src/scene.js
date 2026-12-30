@@ -29,7 +29,10 @@ function makeScene(wrap, canvas, GEO) {
     const pos = new Float32Array(NX * NY * 3), uv = new Float32Array(NX * NY * 2), ix = new Uint32Array((NX - 1) * (NY - 1) * 6); let q = 0;
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const n = j * NX + i; pos.set([i * step - W / 2, Hq[n] / 2000 * YS, j * step - H / 2], n * 3); uv.set([i / (NX - 1), 1 - j / (NY - 1)], n * 2); if (i < NX - 1 && j < NY - 1) { ix.set([n, n + NX, n + 1, n + 1, n + NX, n + NX + 1], q); q += 6 } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(ix, 1)); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ map: tex, roughness: 1 })); m.castShadow = m.receiveShadow = true; scene.add(m);
+    // 雪线以上：缓处盖雪，陡处露岩石；谷底压暗一点，起伏看得更清楚
+    const nr = g.attributes.normal, sn = new Float32Array(NX * NY * 3); for (let n = 0; n < NX * NY; n++) { const y = pos[n * 3 + 1], up = nr.getY(n), hi = ss(2.79, 4.05, y), sn0 = ss(4.05, 5.30, y); sn[n * 3] = sn0 * ss(.2, .52, up); sn[n * 3 + 1] = hi * (1 - ss(.35, .75, up)) * .75; sn[n * 3 + 2] = .84 + .16 * ss(1.15, 2.79, y) } g.setAttribute('snow', new T.BufferAttribute(sn, 3));
+    const tm = new T.MeshStandardMaterial({ map: tex, roughness: 1 }); tm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 snow; varying vec3 vSnow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnow = snow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnow;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vSnow.z; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .3, .245, .22 ), vSnow.y ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.16, 1.2, 1.3 ), vSnow.x );') };
+    const m = new T.Mesh(g, tm); m.castShadow = m.receiveShadow = true; scene.add(m);
     // 侧面土层
     const sp = [], sc = [], cs = ['#e0b06c', '#c98f52', '#a86d40'].map(c => new T.Color(c));
     const side = (n, f) => { for (let i = 0; i < n; i++) { const [a, b] = [f(i), f(i + 1)]; let ya = Y(...a), yb = Y(...b); [.55, .22, 0].forEach((k, l) => { const na = Y(...a) * k - (l === 2 ? 1.2 : 0), nb = Y(...b) * k - (l === 2 ? 1.2 : 0); sp.push(a[0], ya, a[1], a[0], na, a[1], b[0], yb, b[1], b[0], yb, b[1], a[0], na, a[1], b[0], nb, b[1]); for (let t = 0; t < 6; t++) sc.push(cs[l].r, cs[l].g, cs[l].b); ya = na; yb = nb }) } };
@@ -52,7 +55,7 @@ function makeScene(wrap, canvas, GEO) {
     const pop = mergeGeometries([paint(new T.CylinderGeometry(.04, .06, .3, 5).translate(0, .15, 0), '#8a5a3a'), paint(new T.IcosahedronGeometry(.24, 1).scale(1, 1.5, 1).translate(0, .55, 0), '#8fb845')]);
     const inst = (g, l) => { const M = new T.InstancedMesh(g, mat, l.length), o = new T.Object3D(); l.forEach(([x, z, s], i) => { o.position.set(x, Y(x, z) - .02, z); o.scale.setScalar(s); o.rotation.y = i; o.updateMatrix(); M.setMatrixAt(i, o.matrix) }); M.castShadow = true; M.frustumCulled = false; scene.add(M) };
     const free = (x, z, r) => !roads.some(p => Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r), a = [], b = [];
-    for (let i = 0; i < 9000 && a.length < 760; i++) { const lo = 99 + rnd() * 3.5, la = 37.2 + rnd() * 1.4, [x, z] = P(lo, la), y = Y(x, z); if (y > 1.17 && y < 2.52 && Math.abs((la - 38.15) + (lo - 100.4) * .42) < .3 && free(x, z, 1)) a.push([x, z, 1 + rnd() * .8]) }
+    for (let i = 0; i < 9000 && a.length < 760; i++) { const lo = 99 + rnd() * 3.5, la = 37.2 + rnd() * 1.4, [x, z] = P(lo, la), y = Y(x, z); if (y > 1.35 && y < 3.66 && Math.abs((la - 38.15) + (lo - 100.4) * .42) < .3 && free(x, z, 1)) a.push([x, z, 1 + rnd() * .8]) }
     for (const [lo, la, n, r] of [[100.45, 38.92, 30, 3.2], [100.8, 38.75, 12, 2], [101.08, 38.8, 12, 1.7], [102.62, 37.95, 20, 2.2], [101.96, 36.83, 9, 1.4], [101.8, 36.68, 26, 2.6], [101.66, 37.0, 14, 1.8], [101.25, 36.72, 9, 1.4]]) for (let i = 0; i < n; i++) { const [x, z] = P(lo, la), t = rnd() * 6.283, q = Math.sqrt(rnd()) * r; b.push([x + Math.cos(t) * q * 1.4, z + Math.sin(t) * q, 1 + rnd() * .7]) }
     inst(pine, a); inst(pop, b);
   }
@@ -73,12 +76,12 @@ function makeScene(wrap, canvas, GEO) {
     }
   }
 
-  for (const a of mk) { a.cx = a.X; a.cz = a.Z; a.cy = Y(a.X, a.Z); a.m.position.set(a.cx, a.cy - .03, a.cz); a.m.scale.setScalar(a.sc) }
+  for (const a of mk) { a.cx = a.X; a.cz = a.Z; { let hi = Y(a.X, a.Z), c = hi; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; hi = Math.max(hi, Y(a.X + Math.cos(t) * a.sc * .95, a.Z + Math.sin(t) * a.sc * .95)) } a.cy = lerp(c, hi, .75) } a.m.position.set(a.cx, a.cy - .03, a.cz); a.m.scale.setScalar(a.sc) }
 
   // 路线
   const res = new T.Vector2(), lines = [];
   // 路面跟着地形起伏，稍微抹平小坎；海拔越高，路基垫得越高，一眼能看出哪里在上、哪里在下
-  const lift = y => .1 + .95 * ss(.95, 2.45, y);
+  const lift = y => .1 + .8 * ss(1.09, 3.62, y);
   const pathOf = keys => {
     const o = [], ks = []; for (const k of keys) { const a = GEO.R[k] || GEO.X[k], n0 = Math.max(0, o.length - 1); for (let i = 0; i < a.length; i++) { const [x, z] = a[i]; if (!i) { if (!o.length) o.push([x, z]); continue } const [u, v] = a[i - 1], n = Math.max(1, Math.ceil(Math.hypot(x - u, z - v) / .18)); for (let j = 1; j <= n; j++) o.push([lerp(u, x, j / n), lerp(v, z, j / n)]) } ks.push([k, n0, o.length - 1]) }
     const h = o.map(([x, z]) => Y(x, z)), K = 5, p = o.map(([x, z], i) => { let t = 0, w = 0; for (let j = -K; j <= K; j++) { const q = h[i + j]; if (q != null) { const g = K + 1 - Math.abs(j); t += q * g; w += g } } const y = Math.max(t / w, h[i]); return new V3(x, y + lift(y), z) });
@@ -89,7 +92,7 @@ function makeScene(wrap, canvas, GEO) {
   const hwOf = r => { const o = []; for (const [k, i, j] of r.ks) for (const [f, g, n, m] of GEO.HW[k] || []) { const a = lerp(r.c[i], r.c[j], f), b = lerp(r.c[i], r.c[j], g), e = o[o.length - 1]; if (e && a - e[1] < 2.2) { e[1] = b; e[3] = m } else o.push([a, b, n, m]) } return o };
   // 路线会被前面的大山挡住，但不被脚下的小坡切断：算深度时往镜头挪近一点
   const NEAR = 'gl_Position = clip; { float w0 = clip.w, w1 = max( .5, w0 - .5 ); gl_Position.z = ( - projectionMatrix[ 2 ][ 2 ] * w1 + projectionMatrix[ 3 ][ 2 ] ) / w1 * w0; }', WHITE = new T.Color('#fff');
-  const line = (r, c, w, o = {}) => { const g = new LineGeometry(); g.setPositions(r.p.flatMap(v => [v.x, v.y, v.z])); if (o.tone) { const k = new T.Color(c), q = new T.Color(); g.setColors(r.p.flatMap(v => { const t = ss(1, 2.9, v.y); q.copy(k).multiplyScalar(lerp(.68, 1, t)).lerp(WHITE, .1 * t * t); return [q.r, q.g, q.b] })) }
+  const line = (r, c, w, o = {}) => { const g = new LineGeometry(); g.setPositions(r.p.flatMap(v => [v.x, v.y, v.z])); if (o.tone) { const k = new T.Color(c), q = new T.Color(); g.setColors(r.p.flatMap(v => { const t = ss(1.15, 4.66, v.y); q.copy(k).multiplyScalar(lerp(.68, 1, t)).lerp(WHITE, .1 * t * t); return [q.r, q.g, q.b] })) }
     const m = new LineMaterial({ color: o.tone ? '#fff' : c, vertexColors: !!o.tone, linewidth: w, transparent: true, depthTest: !!o.deep, depthWrite: false, dashed: !!o.dash }); if (o.deep) m.vertexShader = m.vertexShader.replace('gl_Position = clip;', NEAR); if (o.dash) { m.dashSize = o.dash[0]; m.gapSize = o.dash[1] } m.resolution.copy(res); const l = new Line2(g, m); if (o.dash) l.computeLineDistances(); l.renderOrder = o.z || 1; l.frustumCulled = false; scene.add(l); const q = { l, m, w, ...o }; lines.push(q); return q };
   const kill = q => { lines.splice(lines.indexOf(q), 1); scene.remove(q.l); q.l.geometry.dispose(); q.m.dispose() };
   // 路基：从路面垂到地面的一道矮墙
